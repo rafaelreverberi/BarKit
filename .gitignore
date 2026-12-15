@@ -1,0 +1,14 @@
+.DS_Store
+/build/
+/DerivedData/
+xcuserdata/
+
+# Lokale Konfiguration und Signiermaterial
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.xcuserstate

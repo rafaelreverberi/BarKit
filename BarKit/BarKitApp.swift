@@ -1,0 +1,398 @@
+import AppKit
+import Carbon
+import Observation
+import ServiceManagement
+import SwiftUI
+
+@main
+@MainActor
+struct BarKitApp {
+    static func main() {
+        let app = NSApplication.shared
+        let environment = ProcessInfo.processInfo.environment
+        if environment["BARKIT_TEST_HOST"] == "1" || environment["XCTestConfigurationFilePath"] != nil {
+            app.run()
+            return
+        }
+        let delegate = AppController()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor @Observable
+final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let engine: MenuBarEngine
+    private let backend: DirectMenuBarBackend
+    private let menuBarConnection = MenuBarConnection()
+    private let smartHideMonitor = SmartAutoHideMonitor()
+    let hotkeys = HotkeyManager()
+    private static let completedTourKey = "BarKit.HasCompletedIntroduction"
+    private(set) var tourPage: OnboardingPage? {
+        didSet { windowController?.window?.toolbar?.isVisible = tourPage == nil }
+    }
+    var settingsPage: SettingsView.Page = .menu {
+        didSet { settingsToolbar?.syncSelection() }
+    }
+    private(set) var previewRevealed = true
+    private(set) var testedPreview = false
+    @ObservationIgnored private var settingsToolbar: SettingsToolbar?
+    private(set) var accessError: String?
+    private(set) var loginStatus = SMAppService.mainApp.status
+    @ObservationIgnored private var windowController: NSWindowController?
+    @ObservationIgnored private var statusItem: NSStatusItem?
+    @ObservationIgnored private var workspaceObservation: NSKeyValueObservation?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var terminationPending = false
+    @ObservationIgnored private var backgroundLaunch = false
+
+    override init() {
+        let backend = DirectMenuBarBackend()
+        self.backend = backend
+        self.engine = MenuBarEngine(backend: backend, store: .applicationStore)
+        super.init()
+        if !UserDefaults.standard.bool(forKey: Self.completedTourKey) {
+            tourPage = .welcome
+        }
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        backgroundLaunch = Self.isLoginEvent || ProcessInfo.processInfo.arguments.contains("--background")
+    }
+
+    private static var isLoginEvent: Bool {
+        NSAppleEventManager.shared().currentAppleEvent?
+            .paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        backgroundLaunch = backgroundLaunch || Self.isLoginEvent
+        installMenu()
+        engine.onPreferencesChange = { [weak self] in self?.syncAppearance() }
+        engine.onVisibilityChange = { [weak self] in self?.updateStatusButton() }
+        engine.syncLiveMenuBar = { [menuBarConnection] force in
+            try await menuBarConnection.synchronize(force: force)
+        }
+        engine.onSmartHideChange = { [weak self] active in
+            if active { self?.smartHideMonitor.start() } else { self?.smartHideMonitor.stop() }
+        }
+        smartHideMonitor.onLeave = { [weak engine] in engine?.hideAfterMenuFocusLeaves() }
+        hotkeys.action = { [weak self] action in
+            guard let self else { return }
+            switch action {
+            case .toggle:
+                if self.isPracticingShortcut { self.togglePreview() }
+                else { self.toggleVisibility() }
+            case .settings: break
+            case .recover: self.engine.recover()
+            case .quit: NSApp.terminate(nil)
+            }
+        }
+        updateShortcuts()
+        syncAppearance()
+        installObservers()
+        engine.start()
+        if !backgroundLaunch { showSettings() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showSettings()
+        return false
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        loginStatus = SMAppService.mainApp.status
+        engine.updateAuthorization()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !terminationPending else { return .terminateLater }
+        terminationPending = true
+        Task {
+            await engine.prepareToQuit()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    var isSettingsWindowVisible: Bool {
+        guard let window = windowController?.window else { return false }
+        return window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+    }
+
+    @objc func showSettings() {
+        if backgroundLaunch {
+            backgroundLaunch = false
+            syncAppearance()
+        }
+        if windowController == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered, defer: false
+            )
+            window.title = "BarKit"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask.insert(.fullSizeContentView)
+            window.isMovableByWindowBackground = true
+            window.setFrameAutosaveName("BarKit.Settings")
+            window.minSize = NSSize(width: 710, height: 515)
+            window.isReleasedWhenClosed = false
+            window.toolbarStyle = .unified
+            let settingsToolbar = SettingsToolbar(controller: self)
+            window.toolbar = settingsToolbar.makeToolbar()
+            window.toolbar?.isVisible = tourPage == nil
+            self.settingsToolbar = settingsToolbar
+            window.contentViewController = NSHostingController(rootView: BarKitWindowView(controller: self))
+            if !window.setFrameUsingName("BarKit.Settings") { window.center() }
+            windowController = NSWindowController(window: window)
+        }
+        NSApp.activate()
+        windowController?.showWindow(nil)
+        windowController?.window?.makeKeyAndOrderFront(nil)
+        engine.updateAuthorization()
+        if engine.trusted && engine.apps.isEmpty && !engine.busy {
+            engine.refresh()
+        }
+    }
+
+    @objc func showTour() {
+        resetPreview()
+        accessError = nil
+        tourPage = .welcome
+        showSettings()
+    }
+
+    @objc func showAccessGuide() {
+        resetPreview()
+        accessError = nil
+        tourPage = .access
+        showSettings()
+    }
+
+    func setTourPage(_ page: OnboardingPage) {
+        tourPage = page
+    }
+
+    var isPracticingShortcut: Bool {
+        tourPage == .practice && windowController?.window?.isKeyWindow == true
+    }
+
+    func togglePreview() {
+        previewRevealed.toggle()
+        testedPreview = true
+    }
+
+    func resetPreview() {
+        previewRevealed = true
+        testedPreview = false
+    }
+
+    static func menuChevron(revealed: Bool) -> String {
+        revealed ? "chevron.forward" : "chevron.backward"
+    }
+
+    func dismissTour(completed: Bool) {
+        if completed { UserDefaults.standard.set(true, forKey: Self.completedTourKey) }
+        tourPage = nil
+        accessError = nil
+    }
+
+    @objc private func openSettingsFromMenu() {
+        dismissTour(completed: false)
+        showSettings()
+    }
+
+    func openAccessSettings() {
+        accessError = nil
+        do {
+            try backend.choosePreferencesFolder()
+            engine.updateAuthorization()
+        } catch {
+            accessError = error.localizedDescription
+            engine.record(error.localizedDescription)
+        }
+    }
+
+    func checkAccess() {
+        engine.updateAuthorization(report: true)
+    }
+
+    func updateShortcuts() {
+        hotkeys.register(engine.configuration.preferences.shortcuts)
+    }
+
+    func setShortcut(_ shortcut: Shortcut, action: ShortcutAction) {
+        let existing = engine.configuration.preferences.shortcuts
+        if ShortcutAction.registered.contains(where: { $0 != action && $0.binding(in: existing).conflicts(with: shortcut) }) ||
+            HotkeyManager.systemShortcuts().contains(where: { $0.conflicts(with: shortcut) }) {
+            engine.record("Die Kombination \(shortcut.title) ist bereits belegt.")
+            hotkeys.endRecording(existing)
+            return
+        }
+        var proposed = existing
+        proposed[action] = shortcut
+        hotkeys.endRecording(proposed)
+        if let failure = hotkeys.failures[action] {
+            engine.record(failure)
+            hotkeys.endRecording(existing)
+        } else {
+            engine.updatePreferences { $0.shortcuts = proposed }
+            hotkeys.endRecording(engine.configuration.preferences.shortcuts)
+        }
+    }
+
+    func setLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                if SMAppService.mainApp.status == .requiresApproval {
+                    SMAppService.openSystemSettingsLoginItems()
+                } else {
+                    try SMAppService.mainApp.register()
+                    if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+                }
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            engine.record("Anmeldeobjekt: \(error.localizedDescription)")
+        }
+        loginStatus = SMAppService.mainApp.status
+    }
+
+    @objc private func toggleVisibility() {
+        guard backend.authorized else {
+            showAccessGuide()
+            return
+        }
+        engine.toggle()
+    }
+
+    @objc private func performVisibilityMenuAction() {
+        guard backend.authorized else {
+            showAccessGuide()
+            return
+        }
+        if engine.configuration.session.suspended { engine.resume() }
+        else { engine.toggle() }
+    }
+
+    @objc private func statusButtonClicked(_ sender: NSStatusBarButton) {
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseUp || (event.type == .leftMouseUp && event.modifierFlags.contains(.control)) {
+            let menu = NSMenu()
+            let session = engine.configuration.session
+            let title = session.suspended ? "Verwaltung fortsetzen" : (session.revealed ? "Symbole ausblenden" : "Symbole einblenden")
+            if engine.trusted {
+                let toggle = addMenuItem(title, symbol: session.suspended ? "play" : (session.revealed ? "eye.slash" : "eye"),
+                                         action: #selector(performVisibilityMenuAction), to: menu)
+                menu.autoenablesItems = false
+                toggle.isEnabled = engine.storageReady && (session.suspended || !engine.configuration.preferences.items.isEmpty)
+            } else {
+                addMenuItem("Ordnerzugriff einrichten …", symbol: "folder.badge.gearshape",
+                            action: #selector(showAccessGuide), to: menu)
+            }
+            menu.addItem(.separator())
+            addMenuItem("Einstellungen …", symbol: "gearshape", action: #selector(openSettingsFromMenu), to: menu)
+            addMenuItem("Einführung …", symbol: "questionmark.circle", action: #selector(showTour), to: menu)
+            menu.addItem(.separator())
+            let quit = addMenuItem("BarKit beenden", symbol: "power", action: #selector(NSApplication.terminate(_:)), to: menu)
+            quit.target = NSApp
+            menu.delegate = self
+            statusItem?.menu = menu
+            sender.performClick(nil)
+        } else {
+            toggleVisibility()
+        }
+    }
+
+    @discardableResult
+    private func addMenuItem(_ title: String, symbol: String, action: Selector, to menu: NSMenu) -> NSMenuItem {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.image?.isTemplate = true
+        return item
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        if statusItem?.menu === menu { statusItem?.menu = nil }
+    }
+
+    private func syncAppearance() {
+        let preferences = engine.configuration.preferences
+        let policy: NSApplication.ActivationPolicy = preferences.showDock && !backgroundLaunch ? .regular : .accessory
+        if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
+
+        switch preferences.menuItemStyle {
+        case .off:
+            if let item = statusItem {
+                NSStatusBar.system.removeStatusItem(item)
+                statusItem = nil
+            }
+        case .arrow, .invisible:
+            if statusItem == nil {
+                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+                item.autosaveName = NSStatusItem.AutosaveName("BarKit.Menu")
+                item.button?.target = self
+                item.button?.action = #selector(statusButtonClicked(_:))
+                item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+                statusItem = item
+            }
+            updateStatusButton()
+        }
+    }
+
+    private func updateStatusButton() {
+        guard let button = statusItem?.button else { return }
+        let revealed = engine.configuration.session.revealed
+        let symbol = Self.menuChevron(revealed: revealed)
+        let command = revealed ? "Ausblendbare Symbole ausblenden" : "Ausblendbare Symbole einblenden"
+        if engine.configuration.preferences.menuItemStyle == .arrow {
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: command)?
+                .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
+            image?.isTemplate = true
+            button.image = image
+        } else {
+            button.image = nil
+        }
+        button.title = ""
+        button.setAccessibilityLabel("BarKit")
+        button.setAccessibilityHelp("Linksklick: \(command). Rechtsklick: BarKit-Menü öffnen.")
+        button.toolTip = "\(command) · Rechtsklick öffnet das BarKit-Menü"
+    }
+
+    private func installMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let menu = NSMenu(title: "BarKit")
+        menu.addItem(withTitle: "Einstellungen …", action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Einführung …", action: #selector(showTour), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Fenster schliessen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        menu.addItem(.separator())
+        let quit = menu.addItem(withTitle: "BarKit beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.keyEquivalentModifierMask = .control
+        appItem.submenu = menu
+        NSApp.mainMenu = main
+    }
+
+    private func installObservers() {
+        let workspace = NSWorkspace.shared
+        workspaceObservation = workspace.observe(\.runningApplications, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in self?.engine.scheduleEnvironmentRefresh() }
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            observers.append(workspace.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.engine.scheduleEnvironmentRefresh() }
+            })
+        }
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.engine.scheduleEnvironmentRefresh() }
+            })
+    }
+}

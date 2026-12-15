@@ -1,0 +1,66 @@
+{
+  "fill": {
+    "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+  },
+  "groups": [
+    {
+      "name": "Switch controls",
+      "layers": [
+        {
+          "name": "Lower Inset",
+          "image-name": "05-Lower-Inset.png",
+          "glass": false
+        },
+        {
+          "name": "Upper Thumb",
+          "image-name": "04-Upper-Thumb.png",
+          "glass": false
+        },
+        {
+          "name": "Lower Glass Track",
+          "image-name": "03-Lower-Glass-Track.png",
+          "glass": false
+        },
+        {
+          "name": "Upper Glass Track",
+          "image-name": "02-Upper-Glass-Track.png",
+          "glass": false
+        }
+      ],
+      "lighting": "individual",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      }
+    },
+    {
+      "name": "Obsidian background",
+      "layers": [
+        {
+          "name": "Obsidian Background",
+          "image-name": "01-Obsidian-Background.png",
+          "glass": false
+        }
+      ],
+      "lighting": "individual",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared",
+    "circles": []
+  }
+}

@@ -1,0 +1,47 @@
+name: BarKit
+options:
+  deploymentTarget:
+    macOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+targets:
+  BarKit:
+    type: application
+    platform: macOS
+    sources: [BarKit]
+    info:
+      path: BarKit/Info.plist
+      properties:
+        CFBundleDisplayName: BarKit
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.privora.BarKit
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: BarKit
+        CODE_SIGN_ENTITLEMENTS: BarKit/BarKit.entitlements
+  BarKitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [BarKitTests]
+    dependencies:
+      - target: BarKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.privora.BarKitTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  BarKit:
+    build:
+      targets:
+        BarKit: all
+    test:
+      environmentVariables:
+        BARKIT_TEST_HOST: "1"
+      targets: [BarKitTests]
