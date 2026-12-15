@@ -67,4 +67,4 @@ Die Tests verwenden ein kontrolliertes Backend und temporäre Konfigurationen. D
 - [Technische Recherche und bekannte Grenzen](RESEARCH.md)
 - [Testprotokoll und manuelle Prüfungen](TESTING.md)
 
-Das Release-DMG samt SHA-256-Prüfsumme wird mit `./script/package_dmg.sh` nach `build/distribution/` gebaut. Für die Erstellung werden Xcode, ImageMagick und `uv` benötigt. Das Skript verwendet das Onboarding-Hintergrundbild auch für das Installationsfenster.
+Das Release-DMG samt SHA-256-Prüfsumme wird mit `./script/package_dmg.sh` nach `build/distribution/` gebaut. Für die Erstellung werden Xcode, ImageMagick und `uv` benötigt. Das Installationsfenster verwendet den Pro-Black-Hintergrund aus dem Onboarding und einen statischen Export des mit SwiftUI Liquid Glass gerenderten Schriftzugs. Der Renderer liegt in `script/dmg_glass_wordmark.swift`, der Retina-Export in `script/dmg_assets/ProBlack.png`.
