@@ -3,8 +3,16 @@ import SwiftUI
 
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case menu = "Menüleiste", general = "Allgemein", keyboard = "Tastatur", diagnostics = "Diagnose"
+        case menu, general, keyboard, diagnostics
         var id: Self { self }
+        var title: String {
+            switch self {
+            case .menu: tr("Menu Bar", "Menüleiste")
+            case .general: tr("General", "Allgemein")
+            case .keyboard: tr("Keyboard", "Tastatur")
+            case .diagnostics: tr("Diagnostics", "Diagnose")
+            }
+        }
         var symbol: String {
             switch self {
             case .menu: "menubar.rectangle"
@@ -66,13 +74,13 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Ordnerzugriff einrichten").font(.headline)
-                            Text("Gib den Control-Center-Ordner frei, damit BarKit die App-Schalter verwalten kann.")
+                            Text(tr("Set Up Folder Access", "Ordnerzugriff einrichten")).font(.headline)
+                            Text(tr("Grant access to the Control Center folder so BarKit can manage your app switches.", "Gib den Control-Center-Ordner frei, damit BarKit die App-Schalter verwalten kann."))
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
-                        Button("Einrichten …", action: controller.showAccessGuide)
+                        Button(tr("Set Up…", "Einrichten …"), action: controller.showAccessGuide)
                             .buttonStyle(.glassProminent)
                             .fixedSize()
                     }
@@ -80,7 +88,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Sichtbarkeit") {
+            Section(tr("Visibility", "Sichtbarkeit")) {
                 HStack {
                     Image(systemName: session.suspended ? "pause.circle" : (session.revealed ? "eye" : "eye.slash"))
                         .font(.title2)
@@ -88,14 +96,14 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(session.suspended ? "Verwaltung pausiert" : (session.revealed ? "Ausblendbare Apps zugelassen" : "Ausblendbare Apps deaktiviert"))
+                        Text(session.suspended ? tr("Management paused", "Verwaltung pausiert") : (session.revealed ? tr("Hideable apps allowed", "Ausblendbare Apps zugelassen") : tr("Hideable apps hidden", "Ausblendbare Apps deaktiviert")))
                             .font(.headline)
                         Text(engine.hint).font(.callout).foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
                     Spacer()
-                    if engine.busy { ProgressView().controlSize(.small).accessibilityLabel("Lädt") }
-                    Button(session.suspended ? "Fortsetzen" : (session.revealed ? "Ausblenden" : "Einblenden")) {
+                    if engine.busy { ProgressView().controlSize(.small).accessibilityLabel(tr("Loading", "Lädt")) }
+                    Button(session.suspended ? tr("Resume", "Fortsetzen") : (session.revealed ? tr("Hide", "Ausblenden") : tr("Show", "Einblenden"))) {
                         if session.suspended { engine.resume() } else { engine.toggle() }
                     }
                     .buttonStyle(.glassProminent)
@@ -107,12 +115,12 @@ struct SettingsView: View {
             Section {
                 if engine.apps.isEmpty {
                     Text(engine.trusted
-                         ? "Hier erscheinen die Menüleisten-Apps, die macOS eindeutig zuordnen kann."
-                         : "Nach der Ordnerfreigabe lädt BarKit die App-Liste von macOS.")
+                         ? tr("Menu bar apps that macOS can identify appear here.", "Hier erscheinen die Menüleisten-Apps, die macOS eindeutig zuordnen kann.")
+                         : tr("BarKit loads the app list from macOS after you grant folder access.", "Nach der Ordnerfreigabe lädt BarKit die App-Liste von macOS."))
                         .foregroundStyle(.secondary)
                 }
                 if !engine.apps.isEmpty && visibleApps.isEmpty && unavailableRules.isEmpty {
-                    Text("Keine passende App gefunden.").foregroundStyle(.secondary)
+                    Text(tr("No matching apps.", "Keine passende App gefunden.")).foregroundStyle(.secondary)
                 }
                 ForEach(visibleApps) { item in
                     appRow(item)
@@ -121,44 +129,44 @@ struct SettingsView: View {
                     HStack {
                         Label(item.name, systemImage: "app.dashed")
                         Spacer()
-                        Text("App oder Schalter nicht verfügbar").foregroundStyle(.secondary)
-                        Button("Regel entfernen") { engine.stopManaging(item.id) }
+                        Text(tr("App or switch unavailable", "App oder Schalter nicht verfügbar")).foregroundStyle(.secondary)
+                        Button(tr("Remove Rule", "Regel entfernen")) { engine.stopManaging(item.id) }
                     }
                 }
             } header: {
                 HStack {
-                    Text("Apps mit Menüleistensteuerung")
+                    Text(tr("Manageable Menu Bar Apps", "Apps mit Menüleistensteuerung"))
                     Spacer()
                     if !engine.apps.isEmpty {
-                        TextField("Apps suchen", text: $appSearch, prompt: Text("Apps suchen"))
+                        TextField(tr("Search Apps", "Apps suchen"), text: $appSearch, prompt: Text(tr("Search Apps", "Apps suchen")))
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 144)
-                            .accessibilityLabel("Menüleisten-Apps suchen")
+                            .accessibilityLabel(tr("Search menu bar apps", "Menüleisten-Apps suchen"))
                     }
-                    Button("Liste laden", systemImage: "arrow.clockwise") { engine.refresh() }
+                    Button(tr("Reload App List", "Liste laden"), systemImage: "arrow.clockwise") { engine.refresh() }
                         .labelStyle(.iconOnly)
-                        .help("Liste laden")
+                        .help(tr("Reload App List", "Liste laden"))
                         .disabled(!engine.trusted || engine.busy)
                 }
             } footer: {
                 Text(engine.systemStatusCurrent || engine.apps.isEmpty
-                     ? "Der Status zeigt den macOS-Schalter. Eine BarKit-Regel gilt für alle Symbole derselben App."
-                     : "Die Liste zeigt die zuletzt gelesenen Werte. Prüfe den Zugriff und lade die Liste erneut.")
+                     ? tr("The status reflects the macOS switch. A BarKit rule applies to all icons from the same app.", "Der Status zeigt den macOS-Schalter. Eine BarKit-Regel gilt für alle Symbole derselben App.")
+                     : tr("The list shows the last known values. Check folder access and reload the list.", "Die Liste zeigt die zuletzt gelesenen Werte. Prüfe den Zugriff und lade die Liste erneut."))
             }
 
             Section {
-                Button("Standardanordnung wiederherstellen…") { confirmingReset = true }
+                Button(tr("Restore Default Visibility…", "Standardanordnung wiederherstellen…")) { confirmingReset = true }
                     .disabled(prefs.items.isEmpty && engine.configuration.journal.isEmpty)
             } footer: {
-                Text("Setzt die von BarKit geänderten Sichtbarkeitsschalter zurück und entfernt die Regeln. Die Reihenfolge wird von macOS gespeichert.")
+                Text(tr("Restores the visibility switches changed by BarKit and removes its rules. macOS stores the icon order.", "Setzt die von BarKit geänderten Sichtbarkeitsschalter zurück und entfernt die Regeln. Die Reihenfolge wird von macOS gespeichert."))
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("BarKit-Regeln zurücksetzen?", isPresented: $confirmingReset, titleVisibility: .visible) {
-            Button("Regeln zurücksetzen", role: .destructive) { engine.recover(reset: true) }
+        .confirmationDialog(tr("Reset BarKit rules?", "BarKit-Regeln zurücksetzen?"), isPresented: $confirmingReset, titleVisibility: .visible) {
+            Button(tr("Reset Rules", "Regeln zurücksetzen"), role: .destructive) { engine.recover(reset: true) }
         } message: {
-            Text("BarKit stellt die zuvor gesicherten macOS-Schalter wieder her.")
+            Text(tr("BarKit restores the previously saved macOS switches.", "BarKit stellt die zuvor gesicherten macOS-Schalter wieder her."))
         }
     }
 
@@ -185,7 +193,7 @@ struct SettingsView: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Vorschau der Regeln")
+        .accessibilityLabel(tr("Rule preview", "Vorschau der Regeln"))
     }
 
     @ViewBuilder private var previewGroups: some View {
@@ -215,8 +223,8 @@ struct SettingsView: View {
     private func appRow(_ item: MenuBarApp) -> some View {
         let rule = prefs.items.first { $0.id == item.id }?.visibility
         let category = rule ?? (item.allowed ? .always : .hidden)
-        let status = item.allowed ? "Aktiviert" : "Deaktiviert"
-        let systemStatus = engine.systemStatusCurrent ? status : "\(status), zuletzt gelesen"
+        let status = item.allowed ? tr("Enabled", "Aktiviert") : tr("Disabled", "Deaktiviert")
+        let systemStatus = engine.systemStatusCurrent ? status : tr("\(status), last known", "\(status), zuletzt gelesen")
         return HStack {
             icon(item.url, size: 30).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
@@ -228,7 +236,7 @@ struct SettingsView: View {
             Spacer()
             Menu {
                 if rule != nil {
-                    Button("BarKit-Regel entfernen") { engine.stopManaging(item.id) }
+                    Button(tr("Remove BarKit Rule", "BarKit-Regel entfernen")) { engine.stopManaging(item.id) }
                     Divider()
                 }
                 ForEach(Visibility.allCases) { visibility in
@@ -245,7 +253,7 @@ struct SettingsView: View {
             }
             .fixedSize()
             .disabled(!engine.trusted || !engine.storageReady)
-            .accessibilityLabel("Sichtbarkeit für \(item.name)")
+            .accessibilityLabel(tr("Visibility for \(item.name)", "Sichtbarkeit für \(item.name)"))
             .accessibilityValue("\(category.title), macOS: \(systemStatus)")
         }
         .padding(.vertical, 2)
@@ -258,42 +266,51 @@ struct SettingsView: View {
 
     private var generalPage: some View {
         Form {
-            Section("Start") {
-                Toggle("Beim Anmelden im Hintergrund starten", isOn: Binding(
+            Section(tr("Language", "Sprache")) {
+                Picker(tr("App language", "App-Sprache"), selection: Binding(
+                    get: { controller.language }, set: controller.setLanguage
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+            }
+            Section(tr("Startup", "Start")) {
+                Toggle(tr("Start in the background at login", "Beim Anmelden im Hintergrund starten"), isOn: Binding(
                     get: { controller.loginStatus == .enabled || controller.loginStatus == .requiresApproval },
                     set: controller.setLogin))
                 if controller.loginStatus == .requiresApproval {
-                    Button("In den Systemeinstellungen bestätigen") { controller.setLogin(true) }
+                    Button(tr("Confirm in System Settings", "In den Systemeinstellungen bestätigen")) { controller.setLogin(true) }
                 }
-                Toggle("Sichtbarkeitszustand nach Neustart wiederherstellen", isOn: binding(\.resumeVisibility))
+                Toggle(tr("Restore visibility after restarting", "Sichtbarkeitszustand nach Neustart wiederherstellen"), isOn: binding(\.resumeVisibility))
             }
             Section {
-                Picker("BarKit in der Menüleiste", selection: Binding(
+                Picker(tr("BarKit in the menu bar", "BarKit in der Menüleiste"), selection: Binding(
                     get: { prefs.menuItemStyle },
                     set: { style in engine.updatePreferences { $0.menuItemStyle = style } }
                 )) {
-                    ForEach(MenuItemStyle.allCases) { style in Text(style.rawValue).tag(style) }
+                    ForEach(MenuItemStyle.allCases) { style in Text(style.title).tag(style) }
                 }
             } header: {
-                Text("Menüleiste")
+                Text(tr("Menu Bar", "Menüleiste"))
             } footer: {
-                Text("Linksklick blendet die ausblendbaren Apps ein oder aus. Rechtsklick öffnet das BarKit-Menü. Die unsichtbare Fläche behält ihren Platz und bleibt anklickbar.")
+                Text(tr("Click to show or hide apps. Right-click to open the BarKit menu. The invisible click area keeps its place and remains clickable.", "Linksklick blendet die ausblendbaren Apps ein oder aus. Rechtsklick öffnet das BarKit-Menü. Die unsichtbare Fläche behält ihren Platz und bleibt anklickbar."))
             }
-            Section("Darstellung") {
-                Toggle("Dock-Symbol anzeigen", isOn: binding(\.showDock))
-                Toggle("Animationen in BarKit aktivieren", isOn: binding(\.animations))
+            Section(tr("Appearance", "Darstellung")) {
+                Toggle(tr("Show Dock icon", "Dock-Symbol anzeigen"), isOn: binding(\.showDock))
+                Toggle(tr("Enable animations in BarKit", "Animationen in BarKit aktivieren"), isOn: binding(\.animations))
             }
             Section {
-                Picker("Automatisch ausblenden", selection: binding(\.autoHideMode)) {
+                Picker(tr("Automatically hide", "Automatisch ausblenden"), selection: binding(\.autoHideMode)) {
                     ForEach(AutoHideMode.allCases) { mode in Text(mode.title).tag(mode) }
                 }
                 if prefs.autoHideMode == .timer {
-                    Stepper("Nach \(prefs.delay) Sekunden", value: binding(\.delay), in: 3...120)
+                    Stepper(tr("After \(prefs.delay) seconds", "Nach \(prefs.delay) Sekunden"), value: binding(\.delay), in: 3...120)
                 }
             } header: {
-                Text("Ausblendbare Apps")
+                Text(tr("Hideable Apps", "Ausblendbare Apps"))
             } footer: {
-                Text("Smart blendet beim Wechsel zu einem anderen Fenster aus. Die Menüleiste und ihre Menüs bleiben bedienbar. Timer blendet nach der eingestellten Zeit aus.")
+                Text(tr("Smart hides icons when you switch windows. The menu bar and its menus remain usable. Timer hides icons after the selected delay.", "Smart blendet beim Wechsel zu einem anderen Fenster aus. Die Menüleiste und ihre Menüs bleiben bedienbar. Timer blendet nach der eingestellten Zeit aus."))
             }
         }.formStyle(.grouped)
     }
@@ -306,11 +323,11 @@ struct SettingsView: View {
                         HStack {
                             Text(action.title)
                             Spacer()
-                            Button(recording == action ? "Taste drücken …" : (prefs.shortcuts[action] ?? action.standard).title) {
+                            Button(recording == action ? tr("Press a Key…", "Taste drücken …") : (prefs.shortcuts[action] ?? action.standard).title) {
                                 record(action)
                             }
                             .font(.body.monospacedDigit())
-                            .accessibilityLabel("Tastenkombination für \(action.title)")
+                            .accessibilityLabel(tr("Shortcut for \(action.title)", "Tastenkombination für \(action.title)"))
                             .accessibilityValue((prefs.shortcuts[action] ?? action.standard).title)
                         }
                         if let failure = controller.hotkeys.failures[action] {
@@ -320,21 +337,19 @@ struct SettingsView: View {
                     }
                 }
                 LabeledContent(ShortcutAction.quit.title, value: ShortcutAction.quit.standard.title)
-                if let failure = controller.hotkeys.failures[.quit] {
-                    Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
-                }
+
             } header: {
-                Text("Globale Tastenkombinationen")
+                Text(tr("Keyboard Shortcuts", "Globale Tastenkombinationen"))
             } footer: {
-                Text("Wähle eine Kombination mit ⌃, ⌥ oder ⌘. Escape bricht die Aufnahme ab.")
+                Text(tr("Choose a combination with Control, Option or Command. Press Escape to cancel recording.", "Wähle eine Kombination mit ⌃, ⌥ oder ⌘. Escape bricht die Aufnahme ab."))
             }
             Section {
-                Button("Standardbelegung wiederherstellen") {
+                Button(tr("Restore Default Shortcut", "Standardbelegung wiederherstellen")) {
                     cancelRecording()
                     engine.updatePreferences { $0.shortcuts = Preferences().shortcuts }
                     controller.updateShortcuts()
                 }
-                Button("Belegung erneut prüfen", action: controller.updateShortcuts)
+                Button(tr("Check Shortcut Again", "Belegung erneut prüfen"), action: controller.updateShortcuts)
                 Text(engine.hint).font(.callout).foregroundStyle(.secondary)
             }
         }.formStyle(.grouped)
@@ -342,44 +357,44 @@ struct SettingsView: View {
 
     private var diagnosticsPage: some View {
         Form {
-            Section("Einführung") {
-                Button("Einführung erneut anzeigen …", systemImage: "arrow.counterclockwise",
-                       action: controller.showTour)
-            }
-            Section("Systemintegration") {
-                LabeledContent("Modus", value: "Direktzugriff auf Control Center")
+            Section(tr("System Integration", "Systemintegration")) {
+                LabeledContent(tr("Mode", "Modus"), value: tr("Direct Control Center access", "Direktzugriff auf Control Center"))
                 LabeledContent("System", value: ProcessInfo.processInfo.operatingSystemVersionString)
-                LabeledContent("Zugriff", value: engine.trusted ? "Freigegeben" : "Freigabe erforderlich")
-                Button("Ordnerzugriff einrichten …", action: controller.showAccessGuide)
-                Button("Ordnerzugriff prüfen", action: controller.checkAccess)
-                Button("macOS-Menüleiste neu laden", action: engine.reloadMenuBar)
+                LabeledContent(tr("Access", "Zugriff"), value: engine.trusted ? tr("Granted", "Freigegeben") : tr("Permission required", "Freigabe erforderlich"))
+                Button(tr("Set Up Folder Access…", "Ordnerzugriff einrichten …"), action: controller.showAccessGuide)
+                Button(tr("Check Folder Access", "Ordnerzugriff prüfen"), action: controller.checkAccess)
+                Button(tr("Reload macOS Menu Bar", "macOS-Menüleiste neu laden"), action: engine.reloadMenuBar)
                     .disabled(engine.busy)
-                    .help("macOS baut die Menüleiste kurz neu auf und liest die gespeicherten App-Schalter ein.")
-                LabeledContent("Bildschirmaufnahme", value: "Nicht benötigt")
-                LabeledContent("Eindeutig erkannte App-Schalter", value: engine.apps.count.formatted())
-                LabeledContent("Erkannte Symbolpositionen", value: engine.apps.flatMap(\.positions).count.formatted())
-                LabeledContent("Bildschirme", value: NSScreen.screens.count.formatted())
+                    .help(tr("macOS briefly rebuilds the menu bar and reads the saved app switches.", "macOS baut die Menüleiste kurz neu auf und liest die gespeicherten App-Schalter ein."))
+                LabeledContent(tr("Screen Recording", "Bildschirmaufnahme"), value: tr("Not required", "Nicht benötigt"))
+                LabeledContent(tr("Matched app switches", "Eindeutig erkannte App-Schalter"), value: engine.apps.count.formatted())
+                LabeledContent(tr("Detected icon positions", "Erkannte Symbolpositionen"), value: engine.apps.flatMap(\.positions).count.formatted())
+                LabeledContent(tr("Displays", "Bildschirme"), value: NSScreen.screens.count.formatted())
                 if let ms = engine.lastOperation {
-                    LabeledContent("Letzter Vorgang", value: "\(ms.formatted(.number.precision(.fractionLength(0)))) ms")
+                    LabeledContent(tr("Last operation", "Letzter Vorgang"), value: "\(ms.formatted(.number.precision(.fractionLength(0)))) ms")
                 }
-                Text("Kamera- und Mikrofonanzeigen, Kontrollzentrum und andere Systemobjekte bleiben in der Zuständigkeit von macOS.")
+                Text(tr("macOS manages camera and microphone indicators, Control Center and other system items.", "Kamera- und Mikrofonanzeigen, Kontrollzentrum und andere Systemobjekte bleiben in der Zuständigkeit von macOS."))
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Section("Wiederherstellung") {
-                LabeledContent("Ausstehende Rücksetzungen", value: engine.configuration.journal.count.formatted())
+            Section(tr("Recovery", "Wiederherstellung")) {
+                LabeledContent(tr("Pending restores", "Ausstehende Rücksetzungen"), value: engine.configuration.journal.count.formatted())
                 ForEach(engine.configuration.journal.keys.sorted(), id: \.self) { id in
                     if let entry = engine.configuration.journal[id] {
-                        LabeledContent(entry.name, value: entry.original ? "Wieder zulassen" : "Wieder deaktivieren")
+                        LabeledContent(entry.name, value: entry.original ? tr("Allow again", "Wieder zulassen") : tr("Disable again", "Wieder deaktivieren"))
                     }
                 }
-                Button("Sicheren Modus aktivieren und Schalter zurücksetzen") { engine.recover() }
-                Button("BarKit beenden") { NSApp.terminate(nil) }
+                Button(tr("Enter Safe Mode and Restore Switches", "Sicheren Modus aktivieren und Schalter zurücksetzen")) { engine.recover() }
+                Button(tr("Quit BarKit", "BarKit beenden")) { NSApp.terminate(nil) }
             }
-            Section("Lokales Protokoll") {
-                if engine.messages.isEmpty { Text("Keine Meldungen").foregroundStyle(.secondary) }
+            Section(tr("Local Log", "Lokales Protokoll")) {
+                if engine.messages.isEmpty { Text(tr("No messages", "Keine Meldungen")).foregroundStyle(.secondary) }
                 ForEach(Array(engine.messages.enumerated()), id: \.offset) { _, line in
                     Text(line).font(.caption.monospaced()).textSelection(.enabled)
                 }
+            }
+            Section(tr("Introduction", "Einführung")) {
+                Button(tr("Show Introduction Again…", "Einführung erneut anzeigen …"), systemImage: "arrow.counterclockwise",
+                       action: controller.showTour)
             }
         }.formStyle(.grouped)
     }

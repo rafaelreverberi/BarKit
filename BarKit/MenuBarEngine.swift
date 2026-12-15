@@ -7,12 +7,24 @@ final class MenuBarEngine {
     private(set) var configuration = Configuration()
     private(set) var apps: [MenuBarApp] = []
     private(set) var systemStatusCurrent = false
-    private(set) var messages: [String] = []
+    private struct LogEntry {
+        let date: Date
+        let message: AppText
+    }
+
+    private var log: [LogEntry] = []
+    var messages: [String] {
+        log.map { entry in
+            entry.date.formatted(.dateTime.hour().minute().second().locale(AppLanguage.current.locale))
+                + "   " + entry.message.value
+        }
+    }
     private(set) var busy = false
     private(set) var trusted = false
     private(set) var storageReady = true
     private(set) var lastOperation: Double?
-    private(set) var hint = "Lade die von macOS erkannten Menüleisten-Apps."
+    var hint: String { status.value }
+    private var status = AppText("Loading menu bar apps detected by macOS.", "Lade die von macOS erkannten Menüleisten-Apps.")
     var onPreferencesChange: (() -> Void)?
     var onVisibilityChange: (() -> Void)?
     var onSmartHideChange: ((Bool) -> Void)?
@@ -51,11 +63,11 @@ final class MenuBarEngine {
             let result = try store.load()
             configuration = result.configuration
             if result.recovered {
-                record("Die lokale Sicherung wurde geladen.")
+                record(AppText("The local backup was loaded.", "Die lokale Sicherung wurde geladen."))
             }
         } catch {
             storageReady = false
-            record(error.localizedDescription)
+            record(error)
         }
     }
 
@@ -93,10 +105,10 @@ final class MenuBarEngine {
         trusted = backend.authorized
         if !trusted { systemStatusCurrent = false }
         if trusted && !wasTrusted {
-            hint = "Zugriff erteilt. Die App-Liste wird geladen."
+            status = AppText("Access granted. Loading the app list.", "Zugriff erteilt. Die App-Liste wird geladen.")
             refresh()
         } else if report && !trusted {
-            hint = "Die Freigabe für den gewählten Zugriffsmodus fehlt noch."
+            status = AppText("Folder access is required.", "Die Freigabe für den gewählten Zugriffsmodus fehlt noch.")
         }
     }
 
@@ -140,7 +152,7 @@ final class MenuBarEngine {
     func toggle() {
         guard !quitting else { return }
         guard !configuration.preferences.items.isEmpty else {
-            hint = "Wähle zuerst eine Sichtbarkeitsregel für mindestens eine App."
+            status = AppText("Set a visibility rule for at least one app first.", "Wähle zuerst eine Sichtbarkeitsregel für mindestens eine App.")
             return
         }
         resumeOrToggle(toggle: true)
@@ -211,17 +223,28 @@ final class MenuBarEngine {
             if visibilityChanged { onVisibilityChange?() }
             return true
         } catch {
-            record("Speichern fehlgeschlagen. \(error.localizedDescription)")
+            record(AppText("Could not save changes. \(error.localizedDescription)", "Speichern fehlgeschlagen. \(error.localizedDescription)"))
             return false
         }
     }
 
     func record(_ message: String) {
-        hint = message
-        let line = Date.now.formatted(date: .omitted, time: .standard) + "   " + message
-        messages.insert(line, at: 0)
-        if messages.count > 60 { messages.removeLast() }
-        logger.notice("\(message, privacy: .private)")
+        record(AppText(message, message))
+    }
+
+    func record(_ error: any Error) {
+        if let localized = error as? any AppLocalizedError {
+            record(localized.message)
+        } else {
+            record(error.localizedDescription)
+        }
+    }
+
+    func record(_ message: AppText) {
+        status = message
+        log.insert(LogEntry(date: .now, message: message), at: 0)
+        if log.count > 60 { log.removeLast() }
+        logger.notice("\(message.value, privacy: .private)")
     }
 
     func hideAfterMenuFocusLeaves() {
@@ -310,7 +333,7 @@ final class MenuBarEngine {
                 apps = try await backend.scan(includePositions: true)
                 if !hasRevealedToggleApps { stopAutoHide() }
                 systemStatusCurrent = true
-                hint = "\(apps.count) eindeutig zugeordnete App-Schalter."
+                status = AppText("\(apps.count) matched app switches.", "\(apps.count) eindeutig zugeordnete App-Schalter.")
             case .observe:
                 let detected = try await backend.scan(includePositions: false)
                 updateRows(with: detected)
@@ -323,7 +346,7 @@ final class MenuBarEngine {
                     return
                 }
                 change { $0.session.suspended = true }
-                record("Eine unterbrochene Änderung wurde erkannt. Sicherer Modus aktiv.")
+                record(AppText("An interrupted change was detected. Safe mode is active.", "Eine unterbrochene Änderung wurde erkannt. Sicherer Modus aktiv."))
                 let restored = await restoreEntries(detected, ids: ids)
                 updateRows(with: detected, confirmed: restored.confirmed)
             case .resumeAfterRecovery(let toggle):
@@ -334,16 +357,16 @@ final class MenuBarEngine {
             case .restore(let only):
                 let pending = Set(configuration.journal.keys.filter { only == nil || $0 == only })
                 guard !pending.isEmpty else {
-                    hint = "Keine macOS-Schalter zur Wiederherstellung offen."
+                    status = AppText("There are no macOS switches to restore.", "Keine macOS-Schalter zur Wiederherstellung offen.")
                     return
                 }
                 let detected = try await backend.scan(includePositions: false)
                 let restored = await restoreEntries(detected, ids: pending)
                 updateRows(with: detected, confirmed: restored.confirmed)
                 if !restored.failed {
-                    hint = restored.confirmed.isEmpty
-                        ? "Die betroffenen Apps sind derzeit nicht verfügbar."
-                        : "Verfügbare macOS-Schalter wurden wiederhergestellt."
+                    status = restored.confirmed.isEmpty
+                        ? AppText("The affected apps are currently unavailable.", "Die betroffenen Apps sind derzeit nicht verfügbar.")
+                        : AppText("The available macOS switches were restored.", "Verfügbare macOS-Schalter wurden wiederhergestellt.")
                 }
             case .apply(let only):
                 guard !configuration.session.suspended else { return }
@@ -368,28 +391,28 @@ final class MenuBarEngine {
                         continue
                     } catch {
                         failures += 1
-                        record(error.localizedDescription)
+                        record(error)
                     }
                 }
                 updateRows(with: detected, confirmed: confirmed)
                 if applied > 0 { liveSyncPending = true }
                 if only == nil && enabled && configuration.session.revealed { scheduleAutoHide() }
                 if failures > 0 {
-                    record("\(failures) App-Regel(n) konnten nicht angewendet werden. Die Einstellungen bleiben gespeichert.")
+                    record(AppText("Could not apply \(failures) app rules. The rules are still saved.", "\(failures) App-Regel(n) konnten nicht angewendet werden. Die Einstellungen bleiben gespeichert."))
                 } else if !restored.failed {
                     if applied == 0 && !rules.isEmpty {
-                        hint = "Die verwalteten Apps sind derzeit nicht verfügbar."
+                        status = AppText("The managed apps are currently unavailable.", "Die verwalteten Apps sind derzeit nicht verfügbar.")
                     } else if only != nil {
-                        hint = "App-Regel aktualisiert."
+                        status = AppText("App rule updated.", "App-Regel aktualisiert.")
                     } else {
-                        hint = enabled ? "Ausblendbare Apps sind zugelassen." : "Ausblendbare Apps sind deaktiviert."
+                        status = enabled ? AppText("Hideable apps are allowed.", "Ausblendbare Apps sind zugelassen.") : AppText("Hideable apps are hidden.", "Ausblendbare Apps sind deaktiviert.")
                     }
                 }
             }
         } catch {
             if case .recoverInterruptedSession = intent { change { $0.session.suspended = true } }
             systemStatusCurrent = false
-            if !intent.isObservation { record(error.localizedDescription) }
+            if !intent.isObservation { record(error) }
         }
     }
 
@@ -397,10 +420,10 @@ final class MenuBarEngine {
         liveSyncPending = false
         do {
             if try await syncLiveMenuBar?(force) == true {
-                record("macOS hat die Menüleiste neu geladen.")
+                record(AppText("macOS reloaded the menu bar.", "macOS hat die Menüleiste neu geladen."))
             }
         } catch {
-            record(error.localizedDescription)
+            record(error)
         }
     }
 
@@ -445,7 +468,7 @@ final class MenuBarEngine {
                 continue
             } catch {
                 failed = true
-                record(error.localizedDescription)
+                record(error)
             }
         }
         return (restored, failed)

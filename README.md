@@ -12,7 +12,13 @@
 - Apps durchsuchen, den aktuellen macOS-Schalter prüfen und gespeicherte Einstellungen wiederherstellen.
 - Mit einer interaktiven Einführung starten und zwischen den Einstellungsbereichen über eine native Liquid-Glass-Leiste wechseln.
 
-## Auf einem Mac starten
+## DMG installieren
+
+Lade das Universal-DMG aus den [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases). Der Download ist für Personen mit Zugriff auf das private Repository verfügbar. Öffne das DMG und ziehe **BarKit** in **Programme**. Der Build unterstützt Apple Silicon und Intel auf kompatiblen Macs mit macOS 27 oder neuer.
+
+BarKit ist ad hoc signiert und hat keine Apple-Notarisierung. macOS kann beim ersten Öffnen eine Warnung anzeigen. Wenn du dich für die Freigabe entscheidest, öffne nach dem ersten Startversuch **Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen** und bestätige anschliessend **Öffnen**. [Apple zur Freigabe beim ersten Start](https://support.apple.com/de-ch/102445)
+
+## Aus dem Quellcode starten
 
 Du brauchst **macOS 27 oder neuer** und **Xcode 27 mit macOS-SDK 27**. Geprüft wurde mit macOS und Xcode 27.3. Das Xcode-Projekt und alle benötigten App-Assets sind im Repository enthalten.
 
@@ -26,15 +32,16 @@ Für den Clone ist Zugriff auf dieses private Repository nötig. Das Skript baut
 
 Beim ersten Start führt BarKit durch die Ordnerfreigabe. Wähle im Dialog den Ordner **Preferences** von `group.com.apple.controlcenter` und klicke auf **Ordner freigeben**. Anschliessend kannst du im Bereich **Menüleiste** pro App eine Regel festlegen. Unter **Diagnose → Einführung erneut anzeigen …** lässt sich die Einführung jederzeit wieder öffnen.
 
+Unter **General → Language** wählst du die App-Sprache. Beim ersten Start verwendet BarKit Englisch.
+
 ## Bedienung
 
 | Standardkürzel | Aktion |
 | --- | --- |
-| ⌥ Leertaste | Ausblendbare Symbole umschalten |
-| ⌥⌘ Leertaste | Ursprüngliche Sichtbarkeit wiederherstellen und BarKit-Regeln pausieren |
-| ⌃Q | BarKit beenden |
+| ⌃ Leertaste | Ausblendbare Symbole umschalten |
+| ⌘Q | BarKit beenden |
 
-Unter **Tastatur** kannst du die konfigurierbaren Kürzel ändern und Konflikte prüfen. ⌥⌘ Leertaste kann mit der Finder-Suche kollidieren.
+Unter **Tastatur** kannst du die konfigurierbaren Kürzel ändern und Konflikte prüfen. ⌃ Leertaste kann mit dem Wechsel der macOS-Eingabequelle kollidieren.
 
 - Unter **Allgemein → Menüleiste** wählst du **Pfeil**, **Unsichtbare Klickfläche** oder **Aus**. Ein Linksklick schaltet um. Ein Rechts- oder ⌃-Klick öffnet das BarKit-Menü.
 - Unter **Allgemein → Automatisch ausblenden** wählst du **Smart**, **Timer** oder **Aus**. Smart lässt die Symbole bei der Interaktion mit der Menüleiste sichtbar und blendet sie beim Wechsel in ein anderes Fenster wieder aus.
@@ -59,3 +66,5 @@ Die Tests verwenden ein kontrolliertes Backend und temporäre Konfigurationen. D
 
 - [Technische Recherche und bekannte Grenzen](RESEARCH.md)
 - [Testprotokoll und manuelle Prüfungen](TESTING.md)
+
+Das Release-DMG samt SHA-256-Prüfsumme wird mit `./script/package_dmg.sh` nach `build/distribution/` gebaut. Für die Erstellung werden Xcode, ImageMagick und `uv` benötigt. Das Skript verwendet das Onboarding-Hintergrundbild auch für das Installationsfenster.

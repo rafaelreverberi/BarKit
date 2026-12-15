@@ -31,10 +31,10 @@ final class HotkeyManager {
         let reserved = Self.systemShortcuts()
         for (index, action) in ShortcutAction.registered.enumerated() {
             let shortcut = action.binding(in: shortcuts)
-            if ShortcutAction.registered.contains(where: { $0 != action && $0.binding(in: shortcuts).conflicts(with: shortcut) }) {
-                failures[action] = "BarKit verwendet diese Kombination bereits."
+            if shortcut.conflicts(with: ShortcutAction.quit.standard) {
+                failures[action] = tr("BarKit already uses this shortcut.", "BarKit verwendet diese Kombination bereits.")
             } else if reserved.contains(where: { $0.conflicts(with: shortcut) }) {
-                failures[action] = "Diese Kombination ist in macOS bereits belegt."
+                failures[action] = tr("macOS already uses this shortcut.", "Diese Kombination ist in macOS bereits belegt.")
             } else {
                 var key: EventHotKeyRef?
                 let id = EventHotKeyID(signature: Self.signature, id: UInt32(index))
@@ -44,8 +44,8 @@ final class HotkeyManager {
                     keys.append(key)
                 } else {
                     if let key { UnregisterEventHotKey(key) }
-                    failures[action] = status == eventHotKeyExistsErr ? "Eine andere App verwendet diese Kombination." :
-                        "Registrierung fehlgeschlagen (\(status))."
+                    failures[action] = status == eventHotKeyExistsErr ? tr("Another app already uses this shortcut.", "Eine andere App verwendet diese Kombination.") :
+                        tr("Could not register the shortcut (\(status)).", "Registrierung fehlgeschlagen (\(status)).")
                 }
             }
         }
@@ -91,7 +91,7 @@ final class HotkeyManager {
             (modifiers.contains(.shift) ? UInt32(shiftKey) : 0)
         let label: String
         switch event.keyCode {
-        case 49: label = "Leertaste"
+        case 49: label = "Space"
         case 36: label = "↩"
         case 48: label = "⇥"
         case 51: label = "⌫"
@@ -104,7 +104,7 @@ final class HotkeyManager {
                key.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.properties.generalCategory != .privateUse }) {
                 label = key.uppercased()
             } else {
-                label = "Taste \(event.keyCode)"
+                label = "Key \(event.keyCode)"
             }
         }
         return Shortcut(key: UInt32(event.keyCode), modifiers: carbon, label: label)

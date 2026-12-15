@@ -15,6 +15,7 @@
 		417063743FF5475B0BCEBF17 /* MenuBarConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD10834BBB79E7573D278B0 /* MenuBarConnection.swift */; };
 		45B16F1B21B6508ECCE90DB3 /* SmartAutoHideMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B54F430591E10FBD9AB19943 /* SmartAutoHideMonitor.swift */; };
 		56712929439C74EB5E281319 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690C53F75267047ED511D3F /* HotkeyManager.swift */; };
+		5B51D6B7A226907CCB23AD49 /* OnboardingReorderPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D1A362FE086071958D488D /* OnboardingReorderPreview.swift */; };
 		6FAF1B4AE08E65ED0D8BE2C2 /* MenuBarBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC96BA1B29668BE175DD529 /* MenuBarBackend.swift */; };
 		7A20D42C3FBFE921C808CC83 /* BarKitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347B672488071AAAC659D04B /* BarKitTests.swift */; };
 		8146B42EB755085F8B0DBAF5 /* DirectMenuBarBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787990B912ED825BB4F77309 /* DirectMenuBarBackend.swift */; };
@@ -22,6 +23,7 @@
 		9C004A3164FC01B292207D5D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D56B6A503778A85D3CA1C13 /* OnboardingView.swift */; };
 		9EB81677D2138C4842BDA993 /* MenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 973C488EEFA7201712A4DC0B /* MenuBarEngine.swift */; };
 		C376E2CDE35B717B8563B22B /* BarKitWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F3A7F41F8AB14795A2E4537 /* BarKitWindowView.swift */; };
+		D2B0A3656A9F189B3D2722C6 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12B70CE626C1379A53319466 /* AppLanguage.swift */; };
 		EB26DC09DFC8362C3F1B32DB /* BarKitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 490D6B01BA097D80A7C0F764 /* BarKitApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -36,6 +38,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		12B70CE626C1379A53319466 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		12B92B70ADCB6929C6B8FAA3 /* SettingsToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsToolbar.swift; sourceTree = "<group>"; };
 		347B672488071AAAC659D04B /* BarKitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarKitTests.swift; sourceTree = "<group>"; };
 		490D6B01BA097D80A7C0F764 /* BarKitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarKitApp.swift; sourceTree = "<group>"; };
@@ -53,6 +56,7 @@
 		B54F430591E10FBD9AB19943 /* SmartAutoHideMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartAutoHideMonitor.swift; sourceTree = "<group>"; };
 		B5538B3DB2AA00BC7AAC1924 /* OnboardingArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingArtwork.swift; sourceTree = "<group>"; };
 		C9932D7F1EBF8CFF0950CA3B /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
+		D1D1A362FE086071958D488D /* OnboardingReorderPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingReorderPreview.swift; sourceTree = "<group>"; };
 		DBE67366F20EFAB21B62ED12 /* BarKitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BarKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F42ABB53634A20A3D5AB67E6 /* BarKit.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = BarKit.icon; sourceTree = "<group>"; };
 		FFBF6C78FB948BA650F51BDE /* BarKit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BarKit.entitlements; sourceTree = "<group>"; };
@@ -79,6 +83,7 @@
 		B890D409FDAC0D7A937698E9 /* BarKit */ = {
 			isa = PBXGroup;
 			children = (
+				12B70CE626C1379A53319466 /* AppLanguage.swift */,
 				51F3AC6B347FF4E980CE18D2 /* Assets.xcassets */,
 				FFBF6C78FB948BA650F51BDE /* BarKit.entitlements */,
 				F42ABB53634A20A3D5AB67E6 /* BarKit.icon */,
@@ -92,6 +97,7 @@
 				ABD10834BBB79E7573D278B0 /* MenuBarConnection.swift */,
 				973C488EEFA7201712A4DC0B /* MenuBarEngine.swift */,
 				B5538B3DB2AA00BC7AAC1924 /* OnboardingArtwork.swift */,
+				D1D1A362FE086071958D488D /* OnboardingReorderPreview.swift */,
 				7D56B6A503778A85D3CA1C13 /* OnboardingView.swift */,
 				12B92B70ADCB6929C6B8FAA3 /* SettingsToolbar.swift */,
 				8C781F14F3A74C7B9B2AB939 /* SettingsView.swift */,
@@ -202,6 +208,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D2B0A3656A9F189B3D2722C6 /* AppLanguage.swift in Sources */,
 				EB26DC09DFC8362C3F1B32DB /* BarKitApp.swift in Sources */,
 				C376E2CDE35B717B8563B22B /* BarKitWindowView.swift in Sources */,
 				3C26FEC64A9DA2CABBF9DD20 /* Configuration.swift in Sources */,
@@ -211,6 +218,7 @@
 				417063743FF5475B0BCEBF17 /* MenuBarConnection.swift in Sources */,
 				9EB81677D2138C4842BDA993 /* MenuBarEngine.swift in Sources */,
 				3B2F15CF6B2F1CD04F422C1D /* OnboardingArtwork.swift in Sources */,
+				5B51D6B7A226907CCB23AD49 /* OnboardingReorderPreview.swift in Sources */,
 				9C004A3164FC01B292207D5D /* OnboardingView.swift in Sources */,
 				3F3D29A2E131091AB75E4CDF /* SettingsToolbar.swift in Sources */,
 				93924ECEE8280A636E5CA351 /* SettingsView.swift in Sources */,

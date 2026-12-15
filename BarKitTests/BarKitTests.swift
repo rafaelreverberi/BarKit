@@ -42,11 +42,28 @@ struct ConfigurationTests {
 
     @Test func shortcutsCompareHardwareKeyAndModifiers() {
         let toggle = ShortcutAction.toggle.standard
-        #expect(toggle.conflicts(with: Shortcut(key: 49, modifiers: 2048, label: "Space")))
-        #expect(!toggle.conflicts(with: ShortcutAction.recover.standard))
-        #expect(Set(ShortcutAction.registered.map { $0.standard.title }).count == 3)
-        #expect(!ShortcutAction.registered.contains(.settings))
-        #expect(ShortcutAction.quit.binding(in: [.quit: toggle]) == ShortcutAction.quit.standard)
+        #expect(toggle.conflicts(with: Shortcut(key: 49, modifiers: 4096, label: "Space")))
+        #expect(ShortcutAction.registered == [.toggle])
+        #expect(ShortcutAction.quit.standard.conflicts(with: Shortcut(key: 12, modifiers: 256, label: "Q")))
+    }
+
+    @Test func shortcutMigrationUpdatesOldDefaultsAndKeepsNewCustomBindings() throws {
+        let oldDefault = Shortcut(key: 49, modifiers: 2048, label: "Leertaste")
+        var previous = Preferences()
+        previous.shortcuts = [.toggle: oldDefault, .recover: ShortcutAction.recover.standard]
+        let encoded = try JSONEncoder().encode(previous)
+        var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        legacy.removeValue(forKey: "shortcutDefaultsVersion")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacy)
+        var migrated = try JSONDecoder().decode(Preferences.self, from: legacyData)
+        migrated.migrateShortcuts()
+        #expect(migrated.shortcuts == [.toggle: ShortcutAction.toggle.standard])
+
+        migrated.shortcuts[.toggle] = oldDefault
+        let saved = try JSONEncoder().encode(migrated)
+        var reloaded = try JSONDecoder().decode(Preferences.self, from: saved)
+        reloaded.migrateShortcuts()
+        #expect(reloaded.shortcuts == [.toggle: oldDefault])
     }
 
     @Test func menuItemStyleMigratesAndKeepsAnInvisibleClickTarget() throws {
@@ -144,7 +161,7 @@ struct EngineTests {
         let engine = MenuBarEngine(backend: backend, store: ConfigurationStore(folder: folder))
         engine.updateAuthorization(report: true)
         #expect(!engine.trusted)
-        #expect(engine.hint.contains("Freigabe"))
+        #expect(engine.hint == tr("Folder access is required.", "Die Freigabe für den gewählten Zugriffsmodus fehlt noch."))
         backend.authorized = true
         engine.updateAuthorization()
         await settle(engine)

@@ -59,14 +59,14 @@ struct OnboardingArtwork: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 5)
-            .accessibilityLabel(controller.previewRevealed ? "Beispielsymbole ausblenden" : "Beispielsymbole einblenden")
-            .accessibilityHint("Mit Rechtsklick oder Control-Klick öffnest du das Vorschaumenü.")
+            .accessibilityLabel(controller.previewRevealed ? tr("Hide sample icons", "Beispielsymbole ausblenden") : tr("Show sample icons", "Beispielsymbole einblenden"))
+            .accessibilityHint(tr("Right-click or Control-click to open the preview menu.", "Mit Rechtsklick oder Control-Klick öffnest du das Vorschaumenü."))
             .contextMenu {
-                Button(controller.previewRevealed ? "Symbole ausblenden" : "Symbole einblenden",
+                Button(controller.previewRevealed ? tr("Hide Icons", "Symbole ausblenden") : tr("Show Icons", "Symbole einblenden"),
                        systemImage: controller.previewRevealed ? "eye.slash" : "eye",
                        action: controller.togglePreview)
                 Divider()
-                Button("Vorschau zurücksetzen", systemImage: "arrow.counterclockwise", action: controller.resetPreview)
+                Button(tr("Reset Preview", "Vorschau zurücksetzen"), systemImage: "arrow.counterclockwise", action: controller.resetPreview)
             }
 
             HStack(spacing: 10) {
@@ -83,7 +83,7 @@ struct OnboardingArtwork: View {
         .animation(controller.engine.configuration.preferences.animations && !reduceMotion
                    ? .smooth(duration: 0.24) : nil, value: controller.previewRevealed)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Menüleisten-Vorschau")
+        .accessibilityLabel(tr("Menu bar preview", "Menüleisten-Vorschau"))
     }
 
     private var rulesPreview: some View {

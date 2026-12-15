@@ -14,6 +14,8 @@ struct BarKitWindowView: View {
                 OnboardingView(controller: controller, page: page)
             }
         }
+        .environment(\.locale, controller.language.locale)
+        .id(controller.language)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

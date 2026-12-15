@@ -12,18 +12,18 @@ final class DirectMenuBarBackend: MenuBarBackend {
     private var knownApps: [String: URL] = [:]
     private var observedValues: [String: Bool] = [:]
 
-    enum Failure: LocalizedError {
+    enum Failure: AppLocalizedError {
         case access, format, missing(String), changed, writeAccess, unconfirmed, wrongFile
 
-        var errorDescription: String? {
+        var message: AppText {
             switch self {
-            case .access: "Gib den Control-Center-Preferences-Ordner in BarKit frei."
-            case .format: "BarKit erkennt das Format der Control-Center-Datei nicht."
-            case .missing(let id): "Kein eindeutiger Drittanbieter-Eintrag für \(id)."
-            case .changed: "macOS hat die App-Liste zwischenzeitlich geändert. Versuche es erneut."
-            case .writeAccess: "macOS konnte die Datei mit dieser Freigabe nicht schreiben. Wähle in Diagnose den Control-Center-Ordner."
-            case .unconfirmed: "Der neue Wert konnte in der Control-Center-Datei nicht bestätigt werden."
-            case .wrongFile: "Wähle den Preferences-Ordner von group.com.apple.controlcenter."
+            case .access: AppText("Grant BarKit access to the Control Center Preferences folder.", "Gib den Control-Center-Preferences-Ordner in BarKit frei.")
+            case .format: AppText("BarKit does not recognize the format of the Control Center file.", "BarKit erkennt das Format der Control-Center-Datei nicht.")
+            case .missing(let id): AppText("No unique third-party app entry for \(id).", "Kein eindeutiger Drittanbieter-Eintrag für \(id).")
+            case .changed: AppText("macOS changed the app list. Try again.", "macOS hat die App-Liste zwischenzeitlich geändert. Versuche es erneut.")
+            case .writeAccess: AppText("macOS could not write the file with the current access. Choose the Control Center folder in Diagnostics.", "macOS konnte die Datei mit dieser Freigabe nicht schreiben. Wähle in Diagnose den Control-Center-Ordner.")
+            case .unconfirmed: AppText("BarKit could not confirm the new value in the Control Center file.", "Der neue Wert konnte in der Control-Center-Datei nicht bestätigt werden.")
+            case .wrongFile: AppText("Select the Preferences folder in group.com.apple.controlcenter.", "Wähle den Preferences-Ordner von group.com.apple.controlcenter.")
             }
         }
     }
@@ -43,9 +43,9 @@ final class DirectMenuBarBackend: MenuBarBackend {
 
         let panel = NSOpenPanel()
         let target = Self.file.deletingLastPathComponent()
-        panel.title = "Zugriff auf die Menüleisten-App-Liste"
-        panel.message = "Wähle den Ordner Preferences von group.com.apple.controlcenter. So kann BarKit die App-Schalter bei geschlossenen Systemeinstellungen ändern."
-        panel.prompt = "Ordner freigeben"
+        panel.title = tr("Access the Menu Bar App List", "Zugriff auf die Menüleisten-App-Liste")
+        panel.message = tr("Select the Preferences folder in group.com.apple.controlcenter. This lets BarKit change app switches while System Settings is closed.", "Wähle den Ordner Preferences von group.com.apple.controlcenter. So kann BarKit die App-Schalter bei geschlossenen Systemeinstellungen ändern.")
+        panel.prompt = tr("Grant Folder Access", "Ordner freigeben")
         panel.directoryURL = target.deletingLastPathComponent()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false

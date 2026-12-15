@@ -12,14 +12,14 @@ final class MenuBarConnection {
     private static let agentPath = "/System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent"
     private var attemptedRecovery: ProcessStamp?
 
-    enum Failure: LocalizedError {
+    enum Failure: AppLocalizedError {
         case agentUnavailable, couldNotSignal, replacementUnavailable
 
-        var errorDescription: String? {
+        var message: AppText {
             switch self {
-            case .agentUnavailable: "Der macOS-Menüleistenprozess ist derzeit nicht erreichbar."
-            case .couldNotSignal: "macOS hat das Neuladen der Menüleiste abgelehnt."
-            case .replacementUnavailable: "macOS hat die Menüleiste noch nicht neu gestartet."
+            case .agentUnavailable: AppText("The macOS menu bar process is unavailable.", "Der macOS-Menüleistenprozess ist derzeit nicht erreichbar.")
+            case .couldNotSignal: AppText("macOS refused to reload the menu bar.", "macOS hat das Neuladen der Menüleiste abgelehnt.")
+            case .replacementUnavailable: AppText("macOS has not restarted the menu bar yet.", "macOS hat die Menüleiste noch nicht neu gestartet.")
             }
         }
     }

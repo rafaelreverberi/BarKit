@@ -28,6 +28,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let smartHideMonitor = SmartAutoHideMonitor()
     let hotkeys = HotkeyManager()
     private static let completedTourKey = "BarKit.HasCompletedIntroduction"
+    private(set) var language = AppLanguage.current
     private(set) var tourPage: OnboardingPage? {
         didSet { windowController?.window?.toolbar?.isVisible = tourPage == nil }
     }
@@ -83,9 +84,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .toggle:
                 if self.isPracticingShortcut { self.togglePreview() }
                 else { self.toggleVisibility() }
-            case .settings: break
-            case .recover: self.engine.recover()
-            case .quit: NSApp.terminate(nil)
+            case .settings, .recover, .quit: break
             }
         }
         updateShortcuts()
@@ -213,7 +212,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             engine.updateAuthorization()
         } catch {
             accessError = error.localizedDescription
-            engine.record(error.localizedDescription)
+            engine.record(error)
         }
     }
 
@@ -227,9 +226,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func setShortcut(_ shortcut: Shortcut, action: ShortcutAction) {
         let existing = engine.configuration.preferences.shortcuts
-        if ShortcutAction.registered.contains(where: { $0 != action && $0.binding(in: existing).conflicts(with: shortcut) }) ||
+        if shortcut.conflicts(with: ShortcutAction.quit.standard) ||
             HotkeyManager.systemShortcuts().contains(where: { $0.conflicts(with: shortcut) }) {
-            engine.record("Die Kombination \(shortcut.title) ist bereits belegt.")
+            engine.record(AppText("The shortcut \(shortcut.title) is already in use.", "Die Kombination \(shortcut.title) ist bereits belegt."))
             hotkeys.endRecording(existing)
             return
         }
@@ -258,7 +257,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            engine.record("Anmeldeobjekt: \(error.localizedDescription)")
+            engine.record(AppText("Login item: \(error.localizedDescription)", "Anmeldeobjekt: \(error.localizedDescription)"))
         }
         loginStatus = SMAppService.mainApp.status
     }
@@ -276,37 +275,60 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showAccessGuide()
             return
         }
-        if engine.configuration.session.suspended { engine.resume() }
+        let session = engine.configuration.session
+        if session.suspended && session.revealed { engine.resume() }
         else { engine.toggle() }
     }
 
     @objc private func statusButtonClicked(_ sender: NSStatusBarButton) {
         if let event = NSApp.currentEvent,
            event.type == .rightMouseUp || (event.type == .leftMouseUp && event.modifierFlags.contains(.control)) {
-            let menu = NSMenu()
-            let session = engine.configuration.session
-            let title = session.suspended ? "Verwaltung fortsetzen" : (session.revealed ? "Symbole ausblenden" : "Symbole einblenden")
-            if engine.trusted {
-                let toggle = addMenuItem(title, symbol: session.suspended ? "play" : (session.revealed ? "eye.slash" : "eye"),
-                                         action: #selector(performVisibilityMenuAction), to: menu)
-                menu.autoenablesItems = false
-                toggle.isEnabled = engine.storageReady && (session.suspended || !engine.configuration.preferences.items.isEmpty)
-            } else {
-                addMenuItem("Ordnerzugriff einrichten …", symbol: "folder.badge.gearshape",
-                            action: #selector(showAccessGuide), to: menu)
-            }
-            menu.addItem(.separator())
-            addMenuItem("Einstellungen …", symbol: "gearshape", action: #selector(openSettingsFromMenu), to: menu)
-            addMenuItem("Einführung …", symbol: "questionmark.circle", action: #selector(showTour), to: menu)
-            menu.addItem(.separator())
-            let quit = addMenuItem("BarKit beenden", symbol: "power", action: #selector(NSApplication.terminate(_:)), to: menu)
-            quit.target = NSApp
+            let menu = makeQuickMenu(includeQuit: true)
             menu.delegate = self
             statusItem?.menu = menu
             sender.performClick(nil)
         } else {
             toggleVisibility()
         }
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        makeQuickMenu(includeQuit: false)
+    }
+
+    private func makeQuickMenu(includeQuit: Bool) -> NSMenu {
+        let menu = NSMenu()
+        let session = engine.configuration.session
+        let isRevealed = session.revealed && !session.suspended
+        menu.autoenablesItems = false
+        let toggle = addMenuItem(isRevealed ? tr("Hide Icons", "Symbole ausblenden") : tr("Show Icons", "Symbole einblenden"),
+                                 symbol: isRevealed ? "eye.slash" : "eye",
+                                 action: #selector(performVisibilityMenuAction), to: menu)
+        toggle.isEnabled = !engine.trusted ||
+            (engine.storageReady && (session.suspended || !engine.configuration.preferences.items.isEmpty))
+        addMenuItem(tr("Settings…", "Einstellungen …"), symbol: "gearshape", action: #selector(openSettingsFromMenu), to: menu)
+        if includeQuit {
+            menu.addItem(.separator())
+            let quit = addMenuItem(tr("Quit BarKit", "BarKit beenden"), symbol: "power", action: #selector(NSApplication.terminate(_:)), to: menu)
+            quit.target = NSApp
+            quit.keyEquivalent = "q"
+        }
+        return menu
+    }
+
+    func setLanguage(_ language: AppLanguage) {
+        guard self.language != language else { return }
+        UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.preferenceKey)
+        self.language = language
+        installMenu()
+        updateStatusButton()
+        if let window = windowController?.window {
+            let toolbar = SettingsToolbar(controller: self)
+            settingsToolbar = toolbar
+            window.toolbar = toolbar.makeToolbar()
+            window.toolbar?.isVisible = tourPage == nil
+        }
+        updateShortcuts()
     }
 
     @discardableResult
@@ -350,7 +372,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let button = statusItem?.button else { return }
         let revealed = engine.configuration.session.revealed
         let symbol = Self.menuChevron(revealed: revealed)
-        let command = revealed ? "Ausblendbare Symbole ausblenden" : "Ausblendbare Symbole einblenden"
+        let command = revealed ? tr("Hide hideable icons", "Ausblendbare Symbole ausblenden") : tr("Show hideable icons", "Ausblendbare Symbole einblenden")
         if engine.configuration.preferences.menuItemStyle == .arrow {
             let image = NSImage(systemSymbolName: symbol, accessibilityDescription: command)?
                 .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold))
@@ -361,8 +383,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         button.title = ""
         button.setAccessibilityLabel("BarKit")
-        button.setAccessibilityHelp("Linksklick: \(command). Rechtsklick: BarKit-Menü öffnen.")
-        button.toolTip = "\(command) · Rechtsklick öffnet das BarKit-Menü"
+        button.setAccessibilityHelp(tr("Click to \(command.lowercased()). Right-click to open the BarKit menu.", "Linksklick: \(command). Rechtsklick: BarKit-Menü öffnen."))
+        button.toolTip = tr("\(command) · Right-click to open the BarKit menu", "\(command) · Rechtsklick öffnet das BarKit-Menü")
     }
 
     private func installMenu() {
@@ -370,12 +392,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let menu = NSMenu(title: "BarKit")
-        menu.addItem(withTitle: "Einstellungen …", action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Einführung …", action: #selector(showTour), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Fenster schliessen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        menu.addItem(withTitle: tr("Settings…", "Einstellungen …"), action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: tr("Close Window", "Fenster schliessen"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         menu.addItem(.separator())
-        let quit = menu.addItem(withTitle: "BarKit beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        quit.keyEquivalentModifierMask = .control
+        let quit = menu.addItem(withTitle: tr("Quit BarKit", "BarKit beenden"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.keyEquivalentModifierMask = .command
         appItem.submenu = menu
         NSApp.mainMenu = main
     }

@@ -17,13 +17,13 @@ final class SettingsToolbar: NSObject, NSToolbarDelegate {
         control.trackingMode = .selectOne
         control.segmentStyle = .automatic
         control.controlSize = .large
-        control.setAccessibilityLabel("Einstellungsbereiche")
+        control.setAccessibilityLabel(tr("Settings sections", "Einstellungsbereiche"))
         for (index, page) in pages.enumerated() {
-            control.setLabel(page.rawValue, forSegment: index)
+            control.setLabel(page.title, forSegment: index)
             let image = NSImage(systemSymbolName: page.symbol, accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
             control.setImage(image, forSegment: index)
-            control.setToolTip(page.rawValue, forSegment: index)
+            control.setToolTip(page.title, forSegment: index)
         }
         control.target = self
         control.action = #selector(selectPage)
@@ -66,12 +66,12 @@ final class SettingsToolbar: NSObject, NSToolbarDelegate {
         let item = NSToolbarItem(itemIdentifier: identifier)
         switch identifier {
         case Self.sections:
-            item.label = "Einstellungsbereiche"
+            item.label = tr("Settings sections", "Einstellungsbereiche")
             item.view = control
         case Self.guide:
-            item.label = "Einführung"
-            item.toolTip = "Einführung öffnen"
-            item.image = NSImage(systemSymbolName: "questionmark", accessibilityDescription: "Einführung öffnen")
+            item.label = tr("Introduction", "Einführung")
+            item.toolTip = tr("Open Introduction", "Einführung öffnen")
+            item.image = NSImage(systemSymbolName: "questionmark", accessibilityDescription: tr("Open Introduction", "Einführung öffnen"))
             item.target = controller
             item.action = #selector(AppController.showTour)
         default:

@@ -6,19 +6,19 @@ enum OnboardingPage: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .welcome: "Platz für das Wesentliche."
-        case .access: "Zugriff auf die Menüleiste"
-        case .practice: "Probier den Pfeil aus."
-        case .ready: "Alles an seinem Platz."
+        case .welcome: tr("Room for what matters.", "Platz für das Wesentliche.")
+        case .access: tr("Access your menu bar", "Zugriff auf die Menüleiste")
+        case .practice: tr("Try the arrow.", "Probier den Pfeil aus.")
+        case .ready: tr("Everything in its place.", "Alles an seinem Platz.")
         }
     }
 
     var detail: String {
         switch self {
-        case .welcome: "Bestimme, welche Apps du in der Menüleiste siehst und welche du bei Bedarf einblendest."
-        case .access: "BarKit braucht den Ordner «Preferences» von Control Center, um die Sichtbarkeit deiner Menüleisten-Apps zu ändern. Die Einstellungen bleiben auf diesem Mac."
-        case .practice: "Ein Klick blendet Beispielsymbole ein oder aus. Ein Rechtsklick oder ⌃-Klick öffnet das Menü."
-        case .ready: "Wähle in den Einstellungen für jede App, wann ihr Symbol in der Menüleiste erscheint."
+        case .welcome: tr("Choose which apps appear in your menu bar and which you reveal when you need them.", "Bestimme, welche Apps du in der Menüleiste siehst und welche du bei Bedarf einblendest.")
+        case .access: tr("BarKit needs access to the Control Center Preferences folder to change menu bar app visibility. Your settings stay on this Mac.", "BarKit braucht den Ordner «Preferences» von Control Center, um die Sichtbarkeit deiner Menüleisten-Apps zu ändern. Die Einstellungen bleiben auf diesem Mac.")
+        case .practice: tr("Click to show or hide the sample icons. Right-click or Control-click to open the menu.", "Ein Klick blendet Beispielsymbole ein oder aus. Ein Rechtsklick oder ⌃-Klick öffnet das Menü.")
+        case .ready: tr("Choose when each app's icon appears in your menu bar in Settings.", "Wähle in den Einstellungen für jede App, wann ihr Symbol in der Menüleiste erscheint.")
         }
     }
 }
@@ -29,6 +29,12 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var completing = false
     @State private var shortcutMonitor: Any?
+    @State private var isArranging = false
+    @State private var hasOpenedArrangement = false
+    @State private var hasReordered = false
+    @State private var previewIcons = OnboardingReorderPreview.SampleIcon.allCases
+
+    private var showsArrangement: Bool { page == .practice && isArranging }
 
     private var engine: MenuBarEngine { controller.engine }
     private var shortcut: Shortcut { ShortcutAction.toggle.binding(in: engine.configuration.preferences.shortcuts) }
@@ -41,7 +47,12 @@ struct OnboardingView: View {
                 header
                 ScrollView {
                     VStack(spacing: 18) {
-                        OnboardingArtwork(controller: controller, page: page)
+                        if showsArrangement {
+                            OnboardingReorderPreview(icons: $previewIcons, hasReordered: $hasReordered, animation: animation)
+                                .frame(minHeight: 113)
+                        } else {
+                            OnboardingArtwork(controller: controller, page: page)
+                        }
                         introduction
                         pageAction
                     }
@@ -88,6 +99,13 @@ struct OnboardingView: View {
         }
         .environment(\.colorScheme, .dark)
         .animation(animation, value: page)
+        .animation(animation, value: isArranging)
+        .task(id: page == .practice && controller.testedPreview && !hasOpenedArrangement) {
+            guard page == .practice, controller.testedPreview, !hasOpenedArrangement else { return }
+            do { try await Task.sleep(for: .milliseconds(850)) }
+            catch { return }
+            showArrangement()
+        }
         .task(id: completing) {
             guard completing else { return }
             do { try await Task.sleep(for: .milliseconds(1150)) }
@@ -95,7 +113,16 @@ struct OnboardingView: View {
             withAnimation(.easeInOut(duration: 0.28)) { controller.dismissTour(completed: true) }
         }
         .onAppear(perform: syncShortcutMonitor)
-        .onChange(of: page) { _, _ in syncShortcutMonitor() }
+        .onChange(of: page) { _, next in
+            if next == .welcome || next == .access {
+                isArranging = false
+                hasOpenedArrangement = false
+                hasReordered = false
+                previewIcons = OnboardingReorderPreview.SampleIcon.allCases
+                controller.resetPreview()
+            }
+            syncShortcutMonitor()
+        }
         .onDisappear(perform: stopShortcutMonitor)
     }
 
@@ -110,12 +137,15 @@ struct OnboardingView: View {
 
     private var introduction: some View {
         VStack(spacing: 8) {
-            Text(page.title)
+            Text(showsArrangement ? tr("Now try to arrange the icons.", "Ordne jetzt die Symbole an.") : page.title)
                 .font(.system(size: 38, weight: .semibold))
                 .tracking(-1.6)
                 .accessibilityAddTraits(.isHeader)
 
-            Text(page.detail)
+            Text(showsArrangement
+                 ? tr("Hold ⌘ Command, then click and drag an icon to a new spot in the menu bar.",
+                      "Halte ⌘ gedrückt, klicke auf ein Symbol und ziehe es an eine neue Stelle in der Menüleiste.")
+                 : page.detail)
                 .font(.system(size: 15))
                 .foregroundStyle(.white.opacity(0.79))
                 .lineSpacing(2)
@@ -132,49 +162,44 @@ struct OnboardingView: View {
             EmptyView()
         case .access:
             accessControls
+        case .practice where showsArrangement:
+            Label(hasReordered ? tr("Icons rearranged", "Symbole neu angeordnet") : tr("⌘ + Drag", "⌘ + Ziehen"),
+                  systemImage: hasReordered ? "checkmark.circle.fill" : "cursorarrow.motionlines")
+                .font(.callout)
+                .foregroundStyle(hasReordered ? Color.green : .white.opacity(0.82))
         case .practice:
             HStack(spacing: 8) {
                 Image(systemName: controller.testedPreview ? "checkmark.circle.fill" : "keyboard")
                     .foregroundStyle(controller.testedPreview ? Color.green : .secondary)
                     .accessibilityHidden(true)
-                Text(controller.testedPreview ? "Vorschau ausprobiert" : "Alternativ mit")
+                Text(controller.testedPreview ? tr("Preview tried", "Vorschau ausprobiert") : tr("Or press", "Alternativ mit"))
                 Text(shortcut.title)
                     .font(.system(.caption, design: .monospaced, weight: .medium))
                     .padding(.horizontal, 7).padding(.vertical, 5)
                     .glassEffect(.clear, in: .rect(cornerRadius: 6))
-                    .accessibilityLabel("Tastenkombination: \(shortcut.title)")
+                    .accessibilityLabel(tr("Shortcut: \(shortcut.title)", "Tastenkombination: \(shortcut.title)"))
             }
             .font(.callout)
             .foregroundStyle(.white.opacity(0.82))
         case .ready:
-            if engine.configuration.preferences.menuItemStyle != .arrow {
-                Button("Menüleistenpfeil anzeigen", systemImage: "chevron.backward") {
-                    engine.updatePreferences { $0.menuItemStyle = .arrow }
-                }
-                .buttonStyle(.glass(.clear))
-                .disabled(!engine.storageReady)
-            } else {
-                Label("Menüleistenpfeil aktiv", systemImage: "checkmark.circle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.white.opacity(0.82))
-            }
+            EmptyView()
         }
     }
 
     private var accessControls: some View {
         VStack(spacing: 8) {
             if engine.trusted {
-                Label("Ordnerzugriff erteilt", systemImage: "checkmark.circle.fill")
+                Label(tr("Folder access granted", "Ordnerzugriff erteilt"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Color(red: 0.59, green: 0.91, blue: 0.73))
                     .font(.callout.weight(.medium))
             } else {
-                Text("Wähle «Preferences» und klicke auf «Ordner freigeben».")
+                Text(tr("Select Preferences and click Grant Folder Access.", "Wähle «Preferences» und klicke auf «Ordner freigeben»."))
                     .font(.callout)
                     .foregroundStyle(.white.opacity(0.79))
             }
 
             Button(action: controller.openAccessSettings) {
-                Label(engine.trusted ? "Ordner erneut auswählen …" : "Ordner auswählen …", systemImage: "folder")
+                Label(engine.trusted ? tr("Choose Folder Again…", "Ordner erneut auswählen …") : tr("Choose Folder…", "Ordner auswählen …"), systemImage: "folder")
                     .foregroundStyle(.white)
             }
             .buttonStyle(.glass(.clear))
@@ -201,21 +226,22 @@ struct OnboardingView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Schritt \(page.rawValue + 1) von \(OnboardingPage.allCases.count)")
+            .accessibilityLabel(tr("Step \(page.rawValue + 1) of \(OnboardingPage.allCases.count)", "Schritt \(page.rawValue + 1) von \(OnboardingPage.allCases.count)"))
 
             GlassEffectContainer(spacing: 10) {
                 HStack {
                     if let previous = OnboardingPage(rawValue: page.rawValue - 1) {
                         Button {
-                            controller.setTourPage(previous)
+                            if showsArrangement { isArranging = false }
+                            else { controller.setTourPage(previous) }
                         } label: {
-                            Label("Zurück", systemImage: "chevron.left")
+                            Label(tr("Back", "Zurück"), systemImage: "chevron.left")
                                 .labelStyle(.iconOnly)
                                 .foregroundStyle(.white)
                         }
                         .buttonStyle(.glass(.clear))
                         .buttonBorderShape(.circle)
-                        .help("Zurück")
+                        .help(tr("Back", "Zurück"))
                     }
 
                     Spacer()
@@ -240,15 +266,22 @@ struct OnboardingView: View {
 
     private var continueTitle: String {
         switch page {
-        case .welcome: "Loslegen"
-        case .access: engine.trusted ? "Weiter" : "Ohne Freigabe weiter"
-        case .practice: "Weiter"
-        case .ready: "Zu den Einstellungen"
+        case .welcome: tr("Get Started", "Loslegen")
+        case .access: engine.trusted ? tr("Continue", "Weiter") : tr("Continue Without Access", "Ohne Freigabe weiter")
+        case .practice: tr("Continue", "Weiter")
+        case .ready: tr("Open Settings", "Zu den Einstellungen")
         }
     }
 
+    private func showArrangement() {
+        hasOpenedArrangement = true
+        isArranging = true
+    }
+
     private func advance() {
-        if let next = OnboardingPage(rawValue: page.rawValue + 1) {
+        if page == .practice && !showsArrangement {
+            showArrangement()
+        } else if let next = OnboardingPage(rawValue: page.rawValue + 1) {
             controller.setTourPage(next)
         } else if usesMotion {
             withAnimation(.easeInOut(duration: 0.34)) { completing = true }
@@ -296,7 +329,7 @@ private struct OnboardingFinish: View {
                     .scaleEffect(expanded ? 1 : 0.8)
             }
             .accessibilityHidden(true)
-            Text("Bereit.")
+            Text(tr("Ready.", "Bereit."))
                 .font(.system(size: 34, weight: .semibold))
         }
         .onAppear {
