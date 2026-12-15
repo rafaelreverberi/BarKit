@@ -16,8 +16,8 @@ targets:
       path: BarKit/Info.plist
       properties:
         CFBundleDisplayName: BarKit
-        CFBundleShortVersionString: "0.1.2"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "0.1.3"
+        CFBundleVersion: "4"
         LSUIElement: true
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
     settings:

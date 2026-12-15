@@ -50,26 +50,10 @@ private struct InstallerArtwork: View {
                 .resizable()
                 .frame(width: 720, height: 420)
 
-            Ellipse()
-                .fill(Color(red: 0.70, green: 0.82, blue: 0.97).opacity(0.57))
-                .frame(width: 235, height: 20)
-                .blur(radius: 13)
-                .rotationEffect(.degrees(-7))
-                .padding(.top, 43)
-
-            wordmark.fill(.white.opacity(0.10))
+            Color.clear
                 .frame(width: 240, height: 76)
                 .glassEffect(.clear, in: wordmark)
-                .overlay {
-                    wordmark.stroke(
-                        LinearGradient(stops: [
-                            .init(color: .white.opacity(0.76), location: 0.15),
-                            .init(color: .white.opacity(0.10), location: 0.60),
-                            .init(color: .white.opacity(0.58), location: 0.95)
-                        ], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 0.9
-                    )
-                }
+                .opacity(0.86)
                 .padding(.top, 22)
         }
         .environment(\.colorScheme, .dark)
