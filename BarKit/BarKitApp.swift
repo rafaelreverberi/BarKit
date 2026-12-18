@@ -1,7 +1,6 @@
 import AppKit
 import Carbon
 import Observation
-import ServiceManagement
 import SwiftUI
 
 @main
@@ -14,6 +13,12 @@ struct BarKitApp {
             app.run()
             return
         }
+        if ProcessInfo.processInfo.arguments.contains("--background") {
+            let bundleID = Bundle.main.bundleIdentifier ?? "dev.privora.BarKit"
+            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .filter { $0.processIdentifier != getpid() && !$0.isTerminated }
+            if !others.isEmpty { exit(0) }
+        }
         let delegate = AppController()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
@@ -23,7 +28,9 @@ struct BarKitApp {
 @MainActor @Observable
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let engine: MenuBarEngine
+    let updater: AppUpdater
     private let backend: DirectMenuBarBackend
+    private let loginItem: LoginItemManager
     private let menuBarConnection = MenuBarConnection()
     private let smartHideMonitor = SmartAutoHideMonitor()
     let hotkeys = HotkeyManager()
@@ -39,8 +46,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private(set) var testedPreview = false
     @ObservationIgnored private var settingsToolbar: SettingsToolbar?
     private(set) var accessError: String?
-    private(set) var loginStatus = SMAppService.mainApp.status
+    private(set) var loginEnabled = false
     @ObservationIgnored private var windowController: NSWindowController?
+    @ObservationIgnored private var updateWindowController: UpdateWindowController?
     @ObservationIgnored private var statusItem: NSStatusItem?
     @ObservationIgnored private var workspaceObservation: NSKeyValueObservation?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -49,9 +57,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     override init() {
         let backend = DirectMenuBarBackend()
+        let loginItem = LoginItemManager()
         self.backend = backend
+        self.loginItem = loginItem
+        self.loginEnabled = loginItem.isEnabled
         self.engine = MenuBarEngine(backend: backend, store: .applicationStore)
+        self.updater = AppUpdater()
         super.init()
+        updater.onPresentWindow = { [weak self] in self?.showUpdateWindow() }
+        updater.onRequestTermination = { NSApp.terminate(nil) }
+        updater.onLanguageChange = { [weak self] in self?.updateWindowController?.refreshLanguage() }
         if !UserDefaults.standard.bool(forKey: Self.completedTourKey) {
             tourPage = .welcome
         }
@@ -91,6 +106,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         syncAppearance()
         installObservers()
         engine.start()
+        updater.start()
+        reconcileLoginItem()
         if !backgroundLaunch { showSettings() }
     }
 
@@ -100,7 +117,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        loginStatus = SMAppService.mainApp.status
+        loginEnabled = loginItem.isEnabled
+        reconcileLoginItem()
         engine.updateAuthorization()
     }
 
@@ -111,7 +129,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         terminationPending = true
         Task {
             await engine.prepareToQuit()
-            sender.reply(toApplicationShouldTerminate: true)
+            do {
+                try updater.launchInstallerIfNeeded()
+                sender.reply(toApplicationShouldTerminate: true)
+            } catch {
+                terminationPending = false
+                sender.reply(toApplicationShouldTerminate: false)
+                showUpdateWindow()
+            }
         }
         return .terminateLater
     }
@@ -156,6 +181,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if engine.trusted && engine.apps.isEmpty && !engine.busy {
             engine.refresh()
         }
+    }
+
+    func showUpdateWindow() {
+        if updateWindowController == nil {
+            updateWindowController = UpdateWindowController(updater: updater)
+        }
+        updateWindowController?.present()
+    }
+
+    @objc private func checkForUpdatesFromMenu() {
+        updater.checkManually()
     }
 
     @objc func showTour() {
@@ -245,21 +281,32 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func setLogin(_ enabled: Bool) {
+        engine.updatePreferences { $0.launchAtLogin = enabled }
         do {
-            if enabled {
-                if SMAppService.mainApp.status == .requiresApproval {
-                    SMAppService.openSystemSettingsLoginItems()
-                } else {
-                    try SMAppService.mainApp.register()
-                    if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-                }
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
+            if enabled { try loginItem.enable() } else { try loginItem.disable() }
+            loginEnabled = loginItem.isEnabled
         } catch {
-            engine.record(AppText("Login item: \(error.localizedDescription)", "Anmeldeobjekt: \(error.localizedDescription)"))
+            loginEnabled = loginItem.isEnabled
+            engine.record(error)
         }
-        loginStatus = SMAppService.mainApp.status
+    }
+
+    /// Restores the login setting after an update and keeps the LaunchAgent path current.
+    /// It also migrates a saved setting from the earlier system login-item API.
+    private func reconcileLoginItem() {
+        loginEnabled = loginItem.isEnabled
+        guard engine.configuration.preferences.launchAtLogin == true else { return }
+        if !loginEnabled {
+            do {
+                try loginItem.enable()
+                loginEnabled = loginItem.isEnabled
+            } catch {
+                loginEnabled = loginItem.isEnabled
+            }
+            return
+        }
+        loginItem.refreshIfEnabled()
+        loginEnabled = loginItem.isEnabled
     }
 
     @objc private func toggleVisibility() {
@@ -307,6 +354,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         toggle.isEnabled = !engine.trusted ||
             (engine.storageReady && (session.suspended || !engine.configuration.preferences.items.isEmpty))
         addMenuItem(tr("Settings…", "Einstellungen …"), symbol: "gearshape", action: #selector(openSettingsFromMenu), to: menu)
+        addMenuItem(tr("Check for Updates…", "Nach Updates suchen …"), symbol: "arrow.triangle.2.circlepath", action: #selector(checkForUpdatesFromMenu), to: menu)
         if includeQuit {
             menu.addItem(.separator())
             let quit = addMenuItem(tr("Quit BarKit", "BarKit beenden"), symbol: "power", action: #selector(NSApplication.terminate(_:)), to: menu)
@@ -328,6 +376,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.toolbar = toolbar.makeToolbar()
             window.toolbar?.isVisible = tourPage == nil
         }
+        updater.onLanguageChange?()
         updateShortcuts()
     }
 
@@ -393,6 +442,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.addItem(appItem)
         let menu = NSMenu(title: "BarKit")
         menu.addItem(withTitle: tr("Settings…", "Einstellungen …"), action: #selector(openSettingsFromMenu), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: tr("Check for Updates…", "Nach Updates suchen …"), action: #selector(checkForUpdatesFromMenu), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Close Window", "Fenster schliessen"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         menu.addItem(.separator())
         let quit = menu.addItem(withTitle: tr("Quit BarKit", "BarKit beenden"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

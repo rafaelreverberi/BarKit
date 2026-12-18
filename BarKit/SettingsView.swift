@@ -29,6 +29,7 @@ struct SettingsView: View {
     @State private var recording: ShortcutAction?
     @State private var eventMonitor: Any?
     @State private var confirmingReset = false
+    @State private var confirmingSwitchRestore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var engine: MenuBarEngine { controller.engine }
     private var prefs: Preferences { engine.configuration.preferences }
@@ -277,11 +278,8 @@ struct SettingsView: View {
             }
             Section(tr("Startup", "Start")) {
                 Toggle(tr("Start in the background at login", "Beim Anmelden im Hintergrund starten"), isOn: Binding(
-                    get: { controller.loginStatus == .enabled || controller.loginStatus == .requiresApproval },
+                    get: { controller.loginEnabled },
                     set: controller.setLogin))
-                if controller.loginStatus == .requiresApproval {
-                    Button(tr("Confirm in System Settings", "In den Systemeinstellungen bestätigen")) { controller.setLogin(true) }
-                }
                 Toggle(tr("Restore visibility after restarting", "Sichtbarkeitszustand nach Neustart wiederherstellen"), isOn: binding(\.resumeVisibility))
             }
             Section {
@@ -311,6 +309,31 @@ struct SettingsView: View {
                 Text(tr("Hideable Apps", "Ausblendbare Apps"))
             } footer: {
                 Text(tr("Smart hides icons when you switch windows. The menu bar and its menus remain usable. Timer hides icons after the selected delay.", "Smart blendet beim Wechsel zu einem anderen Fenster aus. Die Menüleiste und ihre Menüs bleiben bedienbar. Timer blendet nach der eingestellten Zeit aus."))
+            }
+            Section {
+                Toggle(tr("Check for updates automatically", "Automatisch nach Updates suchen"), isOn: Binding(
+                    get: { controller.updater.autoCheck },
+                    set: { controller.updater.autoCheck = $0 }))
+                Toggle(tr("Install updates automatically", "Updates automatisch installieren"), isOn: Binding(
+                    get: { controller.updater.autoInstall },
+                    set: { controller.updater.autoInstall = $0 }))
+                    .disabled(!controller.updater.autoCheck)
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("BarKit \(controller.updater.currentVersion)")
+                        Text(controller.updater.statusText)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    Spacer()
+                    Button(tr("Check for Updates…", "Nach Updates suchen …")) { controller.updater.checkManually() }
+                        .disabled(controller.updater.isWorking)
+                }
+            } header: {
+                Text(tr("Updates", "Updates"))
+            } footer: {
+                Text(tr("BarKit checks GitHub Releases in the background. New versions are verified, shown with their release notes and installed when you confirm or quit BarKit.", "BarKit sucht im Hintergrund auf GitHub Releases nach Updates. Neue Versionen werden geprüft, mit ihren Versionshinweisen angezeigt und installiert, wenn du bestätigst oder BarKit beendest."))
             }
         }.formStyle(.grouped)
     }
@@ -357,46 +380,83 @@ struct SettingsView: View {
 
     private var diagnosticsPage: some View {
         Form {
-            Section(tr("System Integration", "Systemintegration")) {
-                LabeledContent(tr("Mode", "Modus"), value: tr("Direct Control Center access", "Direktzugriff auf Control Center"))
-                LabeledContent("System", value: ProcessInfo.processInfo.operatingSystemVersionString)
-                LabeledContent(tr("Access", "Zugriff"), value: engine.trusted ? tr("Granted", "Freigegeben") : tr("Permission required", "Freigabe erforderlich"))
-                Button(tr("Set Up Folder Access…", "Ordnerzugriff einrichten …"), action: controller.showAccessGuide)
-                Button(tr("Check Folder Access", "Ordnerzugriff prüfen"), action: controller.checkAccess)
-                Button(tr("Reload macOS Menu Bar", "macOS-Menüleiste neu laden"), action: engine.reloadMenuBar)
+            Section {
+                LabeledContent(tr("Status", "Status"), value: engine.trusted ? tr("Granted", "Freigegeben") : tr("Permission required", "Freigabe erforderlich"))
+                HStack {
+                    Button(tr("Set Up Folder Access…", "Ordnerzugriff einrichten …"), action: controller.showAccessGuide)
+                    Button(tr("Check Folder Access", "Ordnerzugriff prüfen"), action: controller.checkAccess)
+                }
+            } header: {
+                Text(tr("Folder Access", "Ordnerzugriff"))
+            } footer: {
+                Text(tr("BarKit needs access to the Control Center Preferences folder to manage the visibility of your menu bar apps.", "BarKit braucht Zugriff auf den Ordner «Preferences» von Control Center, um die Sichtbarkeit deiner Menüleisten-Apps zu verwalten."))
+            }
+            Section {
+                Text(tr("If an icon does not match its rule, reload the macOS menu bar. BarKit briefly rebuilds it and applies your saved switches again.", "Wenn ein Symbol nicht zu seiner Regel passt, lade die macOS-Menüleiste neu. BarKit baut sie kurz neu auf und wendet deine gespeicherten Schalter erneut an."))
+                    .foregroundStyle(.secondary)
+                Button(tr("Reload Menu Bar", "Menüleiste neu laden"), action: engine.reloadMenuBar)
                     .disabled(engine.busy)
-                    .help(tr("macOS briefly rebuilds the menu bar and reads the saved app switches.", "macOS baut die Menüleiste kurz neu auf und liest die gespeicherten App-Schalter ein."))
-                LabeledContent(tr("Screen Recording", "Bildschirmaufnahme"), value: tr("Not required", "Nicht benötigt"))
-                LabeledContent(tr("Matched app switches", "Eindeutig erkannte App-Schalter"), value: engine.apps.count.formatted())
-                LabeledContent(tr("Detected icon positions", "Erkannte Symbolpositionen"), value: engine.apps.flatMap(\.positions).count.formatted())
-                LabeledContent(tr("Displays", "Bildschirme"), value: NSScreen.screens.count.formatted())
-                if let ms = engine.lastOperation {
-                    LabeledContent(tr("Last operation", "Letzter Vorgang"), value: "\(ms.formatted(.number.precision(.fractionLength(0)))) ms")
-                }
-                Text(tr("macOS manages camera and microphone indicators, Control Center and other system items.", "Kamera- und Mikrofonanzeigen, Kontrollzentrum und andere Systemobjekte bleiben in der Zuständigkeit von macOS."))
-                    .font(.callout).foregroundStyle(.secondary)
+            } header: {
+                Text(tr("Menu Bar Problem Solving", "Hilfe bei Menüleistenproblemen"))
             }
-            Section(tr("Recovery", "Wiederherstellung")) {
-                LabeledContent(tr("Pending restores", "Ausstehende Rücksetzungen"), value: engine.configuration.journal.count.formatted())
-                ForEach(engine.configuration.journal.keys.sorted(), id: \.self) { id in
-                    if let entry = engine.configuration.journal[id] {
-                        LabeledContent(entry.name, value: entry.original ? tr("Allow again", "Wieder zulassen") : tr("Disable again", "Wieder deaktivieren"))
-                    }
-                }
-                Button(tr("Enter Safe Mode and Restore Switches", "Sicheren Modus aktivieren und Schalter zurücksetzen")) { engine.recover() }
-                Button(tr("Quit BarKit", "BarKit beenden")) { NSApp.terminate(nil) }
+            Section {
+                Text(engine.configuration.journal.isEmpty
+                     ? tr("BarKit has not changed any macOS switches that need to be restored.", "BarKit hat keine macOS-Schalter geändert, die zurückgesetzt werden müssen.")
+                     : tr("BarKit can restore the macOS switches it changed. Do this before you remove BarKit from your Mac.", "BarKit kann die geänderten macOS-Schalter zurücksetzen. Tu dies, bevor du BarKit von deinem Mac entfernst."))
+                    .foregroundStyle(.secondary)
+                Button(tr("Restore Switches…", "Schalter zurücksetzen …")) { confirmingSwitchRestore = true }
+                    .disabled(engine.configuration.journal.isEmpty || engine.busy)
+            } header: {
+                Text(tr("Before Uninstalling", "Vor der Deinstallation"))
             }
-            Section(tr("Local Log", "Lokales Protokoll")) {
-                if engine.messages.isEmpty { Text(tr("No messages", "Keine Meldungen")).foregroundStyle(.secondary) }
-                ForEach(Array(engine.messages.enumerated()), id: \.offset) { _, line in
-                    Text(line).font(.caption.monospaced()).textSelection(.enabled)
-                }
+            Section(tr("About", "Über BarKit")) {
+                LabeledContent(tr("Version", "Version"), value: appVersionText)
+                LabeledContent("macOS", value: macOSVersionText)
+                Button(tr("Check for Updates…", "Nach Updates suchen …")) { controller.updater.checkManually() }
+                    .disabled(controller.updater.isWorking)
+                Button(tr("Report a Problem…", "Fehler melden …")) { reportIssue() }
+                    .help(tr("Opens a GitHub issue with your version and macOS version filled in. You only need to describe what happened.", "Öffnet ein GitHub-Issue mit deiner Version und macOS-Version. Du musst nur beschreiben, was passiert ist."))
             }
             Section(tr("Introduction", "Einführung")) {
                 Button(tr("Show Introduction Again…", "Einführung erneut anzeigen …"), systemImage: "arrow.counterclockwise",
                        action: controller.showTour)
             }
-        }.formStyle(.grouped)
+        }
+        .formStyle(.grouped)
+        .confirmationDialog(tr("Restore changed switches?", "Geänderte Schalter zurücksetzen?"), isPresented: $confirmingSwitchRestore, titleVisibility: .visible) {
+            Button(tr("Restore Switches", "Schalter zurücksetzen"), role: .destructive) { engine.recover() }
+        } message: {
+            Text(tr("BarKit restores the macOS switches changed by BarKit and pauses its rules. You can remove BarKit afterwards.", "BarKit stellt die geänderten macOS-Schalter wieder her und pausiert die Regeln. Danach kannst du BarKit entfernen."))
+        }
+    }
+
+    private var appVersionText: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        return build.isEmpty ? short : "\(short) (\(build))"
+    }
+
+    private var macOSVersionText: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+    }
+
+    private var macArchitectureText: String {
+        #if arch(arm64)
+        return "Apple Silicon"
+        #else
+        return "Intel"
+        #endif
+    }
+
+    private func reportIssue() {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        guard let url = IssueReport.url(
+            version: short, build: build, macOS: macOSVersionText,
+            architecture: macArchitectureText, language: controller.language
+        ) else { return }
+        NSWorkspace.shared.open(url)
     }
 
     private func binding<Value>(_ path: WritableKeyPath<Preferences, Value>) -> Binding<Value> {

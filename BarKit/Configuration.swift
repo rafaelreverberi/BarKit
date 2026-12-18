@@ -123,6 +123,7 @@ struct Preferences: Codable, Equatable {
         }
     }
     var showDock = false
+    var launchAtLogin: Bool?
     var resumeVisibility = true
     var autoHide = false
     private var selectedAutoHideMode: AutoHideMode?

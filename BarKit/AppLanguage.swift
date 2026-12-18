@@ -15,7 +15,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     var title: String { self == .english ? "English" : "Deutsch" }
 }
 
-struct AppText {
+struct AppText: Equatable, Sendable {
     let english: String
     let german: String
 

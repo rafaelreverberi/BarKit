@@ -11,12 +11,31 @@
 - Bei einem Fensterwechsel oder nach einem Timer automatisch ausblenden.
 - Apps durchsuchen, den aktuellen macOS-Schalter prüfen und gespeicherte Einstellungen wiederherstellen.
 - Mit einer interaktiven Einführung starten und zwischen den Einstellungsbereichen über eine native Liquid-Glass-Leiste wechseln.
+- Updates automatisch aus GitHub Releases laden, prüfen und mit zweisprachigem Changelog installieren.
 
 ## DMG installieren
 
 Lade das Universal-DMG aus den [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases). Der Download ist für Personen mit Zugriff auf das private Repository verfügbar. Öffne das DMG und ziehe **BarKit** in **Programme**. Der Build unterstützt Apple Silicon und Intel auf kompatiblen Macs mit macOS 27 oder neuer.
 
 BarKit ist ad hoc signiert und hat keine Apple-Notarisierung. macOS kann beim ersten Öffnen eine Warnung anzeigen. Wenn du dich für die Freigabe entscheidest, öffne nach dem ersten Startversuch **Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen** und bestätige anschliessend **Öffnen**. [Apple zur Freigabe beim ersten Start](https://support.apple.com/de-ch/102445)
+
+## Updates
+
+BarKit prüft im Hintergrund die neuesten [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases). Standardmässig sucht die App automatisch nach Updates, lädt neue Versionen herunter, prüft die SHA-256-Prüfsumme aus `SHA256SUMS.txt` sowie die App-Signatur und zeigt die Versionshinweise auf Deutsch und Englisch an. Nach einem Klick auf **Installieren und neu starten** oder beim nächsten Beenden ersetzt BarKit die App und startet sie neu. Unter **Allgemein → Updates** und unter **Diagnose → Über BarKit** sowie im BarKit-Menü kannst du Updates auch manuell prüfen und die Automatik abschalten.
+
+Solange das Repository privat ist, liefert die GitHub-API keine Releases und die Update-Prüfung meldet, dass noch kein Update-Kanal verfügbar ist. Sobald das Repository öffentlich ist, findet BarKit neue Versionen automatisch.
+
+Damit die Versionshinweise in beiden Sprachen erscheinen, formatiere den Text eines GitHub-Releases so:
+
+```markdown
+## English
+- What changed
+
+## Deutsch
+- Was sich geändert hat
+```
+
+Ohne diese Überschriften zeigt BarKit den gesamten Text in beiden Sprachen an. Nach jedem Release `./script/package_dmg.sh` ausführen und das DMG samt `SHA256SUMS.txt` als Release-Assets hochladen.
 
 ## Aus dem Quellcode starten
 
@@ -53,7 +72,7 @@ BarKit liest die App-Liste aus dem von dir freigegebenen Control-Center-Ordner u
 
 Eine Regel gilt für alle Menüleistensymbole derselben App. macOS entscheidet über Symbolposition, Überlauf und verfügbaren Platz. Die Anbindung an die Control-Center-App-Liste hängt vom macOS-Format ab. Falls der sichtbare Zustand hinter dem gespeicherten Wert zurückbleibt, kannst du unter **Diagnose** die macOS-Menüleiste neu laden.
 
-Vor einer Deinstallation aktiviere unter **Diagnose** den sicheren Modus, damit BarKit die gesicherten Schalter zurücksetzen kann. Prüfe, dass keine Rücksetzungen ausstehen, deaktiviere den Anmeldestart und beende die App. Beim regulären Beenden bleiben die aktuellen Sichtbarkeitsschalter bestehen.
+Vor einer Deinstallation klicke unter **Diagnose → Vor der Deinstallation** auf **Schalter zurücksetzen …**. BarKit stellt dann die geänderten macOS-Schalter wieder her und pausiert die Regeln. Deaktiviere anschliessend den Anmeldestart und beende die App. Beim regulären Beenden bleiben die aktuellen Sichtbarkeitsschalter bestehen.
 
 ## Entwicklung und Tests
 
