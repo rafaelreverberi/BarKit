@@ -86,6 +86,24 @@ struct ReleaseNotes: Equatable, Sendable {
     let english: String
     let german: String
 
+    static func installed(for version: AppVersion, in bundle: Bundle = .main) -> ReleaseNotes {
+        guard let url = bundle.url(forResource: "CHANGELOG", withExtension: "md"),
+              let markdown = try? String(contentsOf: url, encoding: .utf8) else { return parse(nil) }
+        return installed(for: version, in: markdown)
+    }
+
+    static func installed(for version: AppVersion, in changelog: String) -> ReleaseNotes {
+        let lines = changelog.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        guard let heading = lines.firstIndex(where: {
+            guard $0.hasPrefix("## "), let tag = $0.dropFirst(3).split(whereSeparator: \.isWhitespace).first else {
+                return false
+            }
+            return tag == version.description
+        }) else { return parse(nil) }
+        let notes = lines.suffix(from: heading + 1).prefix { !$0.hasPrefix("## ") }
+        return parse(notes.joined(separator: "\n"))
+    }
+
     static func parse(_ body: String?) -> ReleaseNotes {
         let text = (body ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return ReleaseNotes(english: "", german: "") }
@@ -123,6 +141,44 @@ struct ReleaseNotes: Equatable, Sendable {
 
     func text(for language: AppLanguage) -> String {
         language == .german ? german : english
+    }
+}
+
+/// Foundation keeps Markdown block information on the runs. SwiftUI Text
+/// lays out inline styles, so each block needs its own view.
+struct ReleaseNoteBlock: Identifiable {
+    let id: Int
+    let kind: PresentationIntent.Kind
+    let marker: String?
+    let indentation: Int
+    var text: AttributedString
+
+    static func parse(_ markdown: String) -> [ReleaseNoteBlock] {
+        guard let parsed = try? AttributedString(markdown: markdown) else { return [] }
+        var blocks: [ReleaseNoteBlock] = []
+        var markedItems: Set<Int> = []
+        for run in parsed.runs {
+            guard let components = run.presentationIntent?.components,
+                  let block = components.first else { continue }
+            var text = AttributedString(parsed[run.range])
+            text.presentationIntent = nil
+            if blocks.last?.id == block.identity {
+                blocks[blocks.count - 1].text.append(text)
+                continue
+            }
+            let lists = components.filter { $0.kind == .orderedList || $0.kind == .unorderedList }
+            let item = components.first { if case .listItem = $0.kind { true } else { false } }
+            var marker: String?
+            if let item, case .listItem(let number) = item.kind, markedItems.insert(item.identity).inserted {
+                marker = lists.first?.kind == .orderedList ? "\(number)." : "•"
+            } else if components.contains(where: { $0.kind == .blockQuote }) {
+                marker = "│"
+            }
+            let indentation = marker == nil ? lists.count : max(0, lists.count - 1)
+            blocks.append(ReleaseNoteBlock(id: block.identity, kind: block.kind,
+                                           marker: marker, indentation: indentation, text: text))
+        }
+        return blocks
     }
 }
 

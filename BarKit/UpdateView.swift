@@ -9,7 +9,7 @@ final class UpdateWindowController: NSWindowController {
     init(updater: AppUpdater) {
         self.updater = updater
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 470),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 510),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
@@ -41,7 +41,10 @@ final class UpdateWindowController: NSWindowController {
     }
 
     private func rebuild() {
-        let root = UpdateView(updater: updater)
+        let root = UpdateView(
+            updater: updater, installedNotes: .installed(for: updater.currentVersion),
+            close: { [weak self] in self?.close() }
+        )
             .environment(\.locale, AppLanguage.current.locale)
             .id(AppLanguage.current)
         window?.contentViewController = NSHostingController(rootView: root)
@@ -51,55 +54,70 @@ final class UpdateWindowController: NSWindowController {
 
 struct UpdateView: View {
     let updater: AppUpdater
+    let installedNotes: ReleaseNotes
+    let close: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider()
             ScrollView {
-                content
-                    .padding(.horizontal, 26)
-                    .padding(.vertical, 20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 18) {
+                    content
+                    let installed = installedNotes.text(for: AppLanguage.current)
+                    if release == nil && !installed.isEmpty {
+                        notesCard(tr("In This Version", "In dieser Version"), markdown: installed)
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
             footer
-                .padding(.horizontal, 22)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 26)
+                .padding(.vertical, 16)
         }
-        .frame(width: 520, height: 470)
+        .frame(width: 560, height: 510)
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var release: UpdateRelease? {
+        switch updater.phase {
+        case .available(let release), .downloading(let release, _), .verifying(let release),
+             .ready(let release, _), .installing(let release), .failed(_, let release?):
+            release
+        default:
+            nil
+        }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 52, height: 52)
-            VStack(alignment: .leading, spacing: 2) {
+                .frame(width: 56, height: 56)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(tr("Software Update", "Softwareaktualisierung"))
-                    .font(.title3.weight(.semibold))
-                Text(subtitle)
+                    .font(.title2.weight(.semibold))
+                Text(tr("Installed version \(updater.currentVersion)", "Installierte Version \(updater.currentVersion)"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            if let release {
+                Text("BarKit \(release.version.description)")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color.accentColor.opacity(0.12), in: Capsule())
+            }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 32)
-        .padding(.bottom, 14)
-    }
-
-    private var subtitle: String {
-        switch updater.phase {
-        case .upToDate, .failed:
-            return "BarKit \(updater.currentVersion)"
-        case .checking, .idle:
-            return tr("Version \(updater.currentVersion)", "Version \(updater.currentVersion)")
-        case .available(let release), .downloading(let release, _), .verifying(let release),
-             .ready(let release, _), .installing(let release):
-            return "BarKit \(updater.currentVersion) → \(release.version)"
-        }
+        .padding(.horizontal, 26)
+        .padding(.top, 34)
+        .padding(.bottom, 18)
     }
 
     @ViewBuilder private var content: some View {
@@ -135,11 +153,7 @@ struct UpdateView: View {
                 }
             }
         case .available(let release):
-            VStack(alignment: .leading, spacing: 12) {
-                Text(tr("Version \(release.version) is available.", "Version \(release.version) ist verfügbar."))
-                    .font(.headline)
-                notesView(release)
-            }
+            notesView(release)
         case .downloading(let release, let progress):
             VStack(alignment: .leading, spacing: 14) {
                 Text(tr("Downloading BarKit \(release.version)…", "Lade BarKit \(release.version) herunter …"))
@@ -178,39 +192,58 @@ struct UpdateView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 48)
         case .failed(let message, let release):
-            VStack(alignment: .leading, spacing: 12) {
-                Label(message.value, systemImage: "exclamationmark.triangle.fill")
-                    .font(.headline)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let release {
-                    Link(tr("Open the release page on GitHub", "Release-Seite auf GitHub öffnen"), destination: release.pageURL)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(tr("Update check unavailable", "Update-Suche derzeit nicht verfügbar")).font(.headline)
+                        Text(message.value).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                if let release { notesView(release) }
             }
         }
     }
 
-    @ViewBuilder private func notesView(_ release: UpdateRelease) -> some View {
-        let notes = release.notes.text(for: AppLanguage.current)
-        VStack(alignment: .leading, spacing: 8) {
-            Text(tr("What's New", "Neu in dieser Version"))
-                .font(.subheadline.weight(.semibold))
-            if notes.isEmpty {
-                Text(tr("No release notes were provided.", "Keine Versionshinweise verfügbar."))
-                    .foregroundStyle(.secondary)
-            } else if let attributed = try? AttributedString(markdown: notes) {
-                Text(attributed)
-                    .font(.callout)
-                    .textSelection(.enabled)
-            } else {
-                Text(notes)
-                    .font(.callout)
-                    .textSelection(.enabled)
+    private func notesView(_ release: UpdateRelease) -> some View {
+        let title = release.title != "BarKit" && release.title != "BarKit \(release.version)" ? release.title : nil
+        return notesCard(tr("What's New", "Neu in dieser Version"), title: title,
+                         markdown: release.notes.text(for: AppLanguage.current), pageURL: release.pageURL)
+    }
+
+    private func notesCard(_ heading: String, title: String? = nil, markdown: String, pageURL: URL? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(heading)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let title {
+                    Text(title)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            ReleaseNotesView(markdown: markdown)
+            if let pageURL {
+                Link(destination: pageURL) {
+                    Label(tr("Release on GitHub", "Release auf GitHub"), systemImage: "arrow.up.right")
+                        .font(.caption.weight(.medium))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(18)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary)
+        }
     }
 
     @ViewBuilder private var footer: some View {
@@ -218,37 +251,89 @@ struct UpdateView: View {
             switch updater.phase {
             case .available(let release):
                 Spacer()
-                Button(tr("Later", "Später")) { closeWindow() }
+                Button(tr("Later", "Später"), action: close)
                 Button(tr("Download Update", "Update laden")) { updater.download(release) }
                     .buttonStyle(.glassProminent)
             case .ready:
                 Spacer()
-                Button(tr("Later", "Später")) { closeWindow() }
+                Button(tr("Later", "Später"), action: close)
                 Button(tr("Install and Relaunch", "Installieren und neu starten")) { updater.installAndRelaunch() }
                     .buttonStyle(.glassProminent)
             case .failed:
                 Spacer()
-                Button(tr("Close", "Schliessen")) { closeWindow() }
+                Button(tr("Close", "Schliessen"), action: close)
                 Button(tr("Try Again", "Erneut versuchen")) { updater.retry() }
                     .buttonStyle(.glassProminent)
             case .upToDate:
                 Spacer()
-                Button(tr("Close", "Schliessen")) { closeWindow() }
+                Button(tr("Close", "Schliessen"), action: close)
                 Button(tr("Check Again", "Erneut prüfen")) { updater.checkManually() }
                     .buttonStyle(.glassProminent)
             case .idle:
                 Spacer()
-                Button(tr("Close", "Schliessen")) { closeWindow() }
+                Button(tr("Close", "Schliessen"), action: close)
                 Button(tr("Check for Updates", "Nach Updates suchen")) { updater.checkManually() }
                     .buttonStyle(.glassProminent)
             case .checking, .downloading, .verifying, .installing:
                 Spacer()
-                Button(tr("Close", "Schliessen")) { closeWindow() }
+                Button(tr("Close", "Schliessen"), action: close)
             }
         }
     }
 
-    private func closeWindow() {
-        (NSApp.keyWindow ?? NSApp.mainWindow)?.performClose(nil)
+}
+
+private struct ReleaseNotesView: View {
+    private let markdown: String
+    private let blocks: [ReleaseNoteBlock]
+
+    init(markdown: String) {
+        self.markdown = markdown
+        blocks = ReleaseNoteBlock.parse(markdown)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if markdown.isEmpty {
+                Text(tr("No release notes were provided.", "Keine Versionshinweise verfügbar."))
+                    .foregroundStyle(.secondary)
+            } else if blocks.isEmpty {
+                Text(markdown)
+            } else {
+                ForEach(blocks) { block in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if let marker = block.marker {
+                            Text(marker).foregroundStyle(.secondary).monospacedDigit()
+                                .accessibilityHidden(true)
+                        }
+                        blockText(block)
+                    }
+                    .padding(.leading, CGFloat(block.indentation) * 16)
+                }
+            }
+        }
+        .font(.callout)
+        .textSelection(.enabled)
+        .environment(\.openURL, OpenURLAction { url in
+            ["https", "http"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
+        })
+    }
+
+    @ViewBuilder private func blockText(_ block: ReleaseNoteBlock) -> some View {
+        switch block.kind {
+        case .header(let level):
+            Text(block.text).font(level <= 2 ? .headline : .subheadline.bold())
+                .accessibilityAddTraits(.isHeader)
+        case .codeBlock:
+            ScrollView(.horizontal) {
+                Text(block.text).font(.system(.callout, design: .monospaced))
+                    .padding(8)
+            }
+            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+        case .thematicBreak:
+            Divider()
+        default:
+            Text(block.text)
+        }
     }
 }

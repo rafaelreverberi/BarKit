@@ -11,13 +11,16 @@ targets:
   BarKit:
     type: application
     platform: macOS
-    sources: [BarKit]
+    sources:
+      - BarKit
+      - path: CHANGELOG.md
+        buildPhase: resources
     info:
       path: BarKit/Info.plist
       properties:
         CFBundleDisplayName: BarKit
-        CFBundleShortVersionString: "0.2.0"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "0.2.1"
+        CFBundleVersion: "7"
         LSUIElement: true
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
     settings:

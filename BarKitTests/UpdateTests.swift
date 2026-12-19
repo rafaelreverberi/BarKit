@@ -78,6 +78,43 @@ struct UpdateModelTests {
         #expect(notes.text(for: .german) == "- Fixed a bug")
     }
 
+    @Test func installedNotesSelectTheCorrectVersionAndLanguage() throws {
+        let changelog = """
+        ## 0.2.10
+        A different release
+        ## 0.2.1 — Test
+        ### English
+        - Faster settings
+        ### Deutsch
+        - Schnellere Einstellungen
+        ## 0.2.0
+        An earlier release
+        """
+        let version = try #require(AppVersion("0.2.1"))
+        let notes = ReleaseNotes.installed(for: version, in: changelog)
+        #expect(notes.english == "- Faster settings")
+        #expect(notes.german == "- Schnellere Einstellungen")
+    }
+
+    @Test func markdownPreservesHeadingsListOrderAndInlineFormatting() throws {
+        let markdown = """
+        ### Changes
+
+        - **Faster** [menu](https://example.com/menu)
+          - Nested detail
+
+        3. First step
+        4. Second step
+        """
+        let blocks = ReleaseNoteBlock.parse(markdown)
+        #expect(blocks.first?.kind == .header(level: 3))
+        #expect(blocks.map(\.marker) == [nil, "•", "•", "3.", "4."])
+        #expect(blocks.map(\.indentation) == [0, 0, 1, 0, 0])
+        let bullet = try #require(blocks.first { $0.marker == "•" })
+        #expect(bullet.text.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true })
+        #expect(bullet.text.runs.contains { $0.link?.host() == "example.com" })
+    }
+
     @Test func checksumFileMatchesFilename() {
         let hash = String(repeating: "a", count: 64)
         let other = String(repeating: "b", count: 64)
@@ -91,47 +128,95 @@ struct UpdateModelTests {
 
 @MainActor
 struct LoginItemTests {
-    @Test func launchAgentPersistsUpdatesAndCanBeRemoved() throws {
+    @Test func migratedAgentKeepsTheInstalledCopyAndCanBeRemoved() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
+        let installed = try makeApp(in: folder, location: "Applications")
+        let local = try makeApp(in: folder, location: "build")
+        let launcher = folder.appendingPathComponent("BarKit Login")
         var commands: [[String]] = []
-        let runner: ([String]) -> Bool = { arguments in
+        var loaded = false
+        let runner: ([String]) -> String? = { arguments in
             commands.append(arguments)
-            return true
+            switch arguments.first {
+            case "print":
+                return loaded ? "\tprogram = \(launcher.path)\n\t\t\(installed.path)\n" : nil
+            case "bootstrap":
+                loaded = true
+            case "bootout":
+                loaded = false
+            default:
+                break
+            }
+            return ""
         }
-        let original = URL(fileURLWithPath: "/Applications/BarKit.app/Contents/MacOS/BarKit")
-        let manager = LoginItemManager(launchAgentsDirectory: folder, executableURL: original, runLaunchctl: runner)
-        #expect(!manager.isEnabled)
-        try manager.enable()
+        let manager = LoginItemManager(launchAgentsDirectory: folder, launcherURL: launcher, currentApp: local,
+                                       installedApps: [installed], runLaunchctl: runner)
+        let legacy: [String: Any] = [
+            "Label": LoginItemManager.label,
+            "ProgramArguments": [local.appendingPathComponent("Contents/MacOS/BarKit").path, "--background"]
+        ]
+        try PropertyListSerialization.data(fromPropertyList: legacy, format: .xml, options: 0)
+            .write(to: manager.plistURL)
         #expect(manager.isEnabled)
+        try manager.enable()
         let data = try Data(contentsOf: manager.plistURL)
         let plist = try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
-        #expect(plist["Label"] as? String == LoginItemManager.label)
-        #expect(plist["ProgramArguments"] as? [String] == [original.path, "--background"])
+        let arguments = try #require(plist["ProgramArguments"] as? [String])
+        #expect(arguments.first == launcher.path)
+        #expect(FileManager.default.isExecutableFile(atPath: launcher.path))
+        #expect(arguments.last == installed.path)
         #expect(plist["RunAtLoad"] as? Bool == true)
-        #expect(commands.contains { $0.first == "bootstrap" })
+        #expect(commands.filter { $0.first == "bootstrap" }.count == 1)
 
-        let movedPath = "/Users/example/Applications/BarKit.app/Contents/MacOS/BarKit"
-        let moved = LoginItemManager(launchAgentsDirectory: folder, executableURL: URL(fileURLWithPath: movedPath), runLaunchctl: runner)
-        moved.refreshIfEnabled()
-        let updated = try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: manager.plistURL), format: nil) as? [String: Any])
-        #expect((updated["ProgramArguments"] as? [String])?.first == movedPath)
+        try manager.enable()
+        #expect(commands.filter { $0.first == "bootstrap" }.count == 1)
 
-        try moved.disable()
-        #expect(!moved.isEnabled)
-        #expect(commands.contains { $0.first == "bootout" })
+        try manager.disable()
+        #expect(!manager.isEnabled)
+        #expect(commands.last?.first == "bootout")
+    }
+
+    @Test func rewritingLegacyJobDoesNotTerminateItsRunningApp() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = try makeApp(in: folder, location: "Applications")
+        let manager = LoginItemManager(launchAgentsDirectory: folder,
+                                       launcherURL: folder.appendingPathComponent("BarKit Login"), currentApp: app, installedApps: [app],
+                                       runLaunchctl: { _ in Issue.record("Would modify the running legacy job"); return nil },
+                                       legacyJobOwnsProcess: true)
+        try manager.enable()
+        #expect(manager.isEnabled)
+        try manager.disable()
+        #expect(!manager.isEnabled)
     }
 
     @Test func rejectedLaunchAgentLeavesSettingOff() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let manager = LoginItemManager(
-            launchAgentsDirectory: folder,
-            executableURL: URL(fileURLWithPath: "/Applications/BarKit.app/Contents/MacOS/BarKit"),
-            runLaunchctl: { $0.first == "bootout" }
-        )
+        let app = try makeApp(in: folder, location: "Applications")
+        let manager = LoginItemManager(launchAgentsDirectory: folder,
+                                       launcherURL: folder.appendingPathComponent("BarKit Login"), currentApp: app,
+                                       installedApps: [app], runLaunchctl: { _ in nil })
         #expect(throws: LoginItemManager.Failure.self) { try manager.enable() }
         #expect(!manager.isEnabled)
+    }
+
+    private func makeApp(in folder: URL, location: String) throws -> URL {
+        let app = folder.resolvingSymlinksInPath().appendingPathComponent("\(location)/BarKit.app", isDirectory: true)
+        let contents = app.appendingPathComponent("Contents", isDirectory: true)
+        let executable = contents.appendingPathComponent("MacOS/BarKit")
+        try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        let info = [
+            "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": LoginItemManager.label,
+            "CFBundleExecutable": "BarKit"
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
+        return app
     }
 }
 
@@ -316,6 +401,9 @@ private final class MockInstaller: AppUpdateInstalling, @unchecked Sendable {
     var failLaunch = false
 
     func stage(dmgURL: URL, release: UpdateRelease, checksum: String?, destinationApp: URL, updatesDirectory: URL) throws -> URL {
+        if let checksum, try AppUpdateInstaller.sha256(of: dmgURL) != checksum {
+            throw UpdateError.checksumMismatch
+        }
         receivedChecksum = checksum
         return stagedURL
     }

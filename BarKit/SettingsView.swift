@@ -26,6 +26,8 @@ struct SettingsView: View {
     let controller: AppController
     private var page: Page { controller.settingsPage }
     @State private var appSearch = ""
+    @State private var appIcons: [URL: NSImage] = [:]
+    @FocusState private var searchFocused: Bool
     @State private var recording: ShortcutAction?
     @State private var eventMonitor: Any?
     @State private var confirmingReset = false
@@ -36,37 +38,64 @@ struct SettingsView: View {
     private var session: SessionState { engine.configuration.session }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ZStack {
+            // Keep the grouped form mounted so switching back reuses its layout and scroll position.
+            menuPage
+                .opacity(page == .menu ? 1 : 0)
+                .allowsHitTesting(page == .menu)
+                .accessibilityHidden(page != .menu)
+
             Group {
                 switch page {
-                case .menu: menuPage
+                case .menu: EmptyView()
                 case .general: generalPage
                 case .keyboard: keyboardPage
                 case .diagnostics: diagnosticsPage
                 }
             }
             .id(page)
-            .frame(maxWidth: 690, maxHeight: .infinity)
-            .frame(maxWidth: .infinity)
             .transition(.opacity)
         }
+        .frame(maxWidth: 690, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
         .animation(prefs.animations && !reduceMotion ? .easeInOut(duration: 0.18) : nil, value: page)
+        .task(id: Set(engine.apps.map(\.url))) {
+            let urls = Set(engine.apps.map(\.url))
+            appIcons = appIcons.filter { urls.contains($0.key) }
+            let missing = urls.subtracting(appIcons.keys)
+            guard !missing.isEmpty else { return }
+            let images = await Task.detached(priority: .utility) {
+                Dictionary(uniqueKeysWithValues: missing.map {
+                    ($0, NSWorkspace.shared.icon(forFile: $0.path))
+                })
+            }.value
+            guard !Task.isCancelled else { return }
+            appIcons.merge(images) { _, image in image }
+        }
         .task(id: page) {
             guard page == .menu else { return }
+            // Let the tab render before its first status refresh.
+            do { try await Task.sleep(for: .milliseconds(250)) }
+            catch { return }
             while !Task.isCancelled {
                 if controller.isSettingsWindowVisible && controller.tourPage == nil { engine.refreshSystemStatus() }
                 do { try await Task.sleep(for: .seconds(2), tolerance: .milliseconds(250)) }
                 catch { return }
             }
         }
-        .onChange(of: page) { _, _ in cancelRecording() }
+        .onChange(of: page) { _, selected in
+            if selected != .menu { searchFocused = false }
+            cancelRecording()
+        }
         .onChange(of: controller.tourPage) { _, _ in cancelRecording() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in cancelRecording() }
         .onDisappear { cancelRecording() }
     }
 
     private var menuPage: some View {
-        Form {
+        let visibleApps = self.visibleApps
+        let unavailableRules = self.unavailableRules
+        return Form {
             if !engine.trusted {
                 Section {
                     HStack(spacing: 14) {
@@ -140,6 +169,7 @@ struct SettingsView: View {
                     Spacer()
                     if !engine.apps.isEmpty {
                         TextField(tr("Search Apps", "Apps suchen"), text: $appSearch, prompt: Text(tr("Search Apps", "Apps suchen")))
+                            .focused($searchFocused)
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 144)
@@ -261,8 +291,14 @@ struct SettingsView: View {
     }
 
     private func icon(_ url: URL, size: CGFloat) -> some View {
-        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-            .resizable().aspectRatio(contentMode: .fit).frame(width: size, height: size)
+        Group {
+            if let image = appIcons[url] {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "app").foregroundStyle(.tertiary)
+            }
+        }
+        .frame(width: size, height: size)
     }
 
     private var generalPage: some View {
@@ -320,7 +356,7 @@ struct SettingsView: View {
                     .disabled(!controller.updater.autoCheck)
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("BarKit \(controller.updater.currentVersion)")
+                        Text("BarKit \(controller.updater.currentVersion.description)")
                         Text(controller.updater.statusText)
                             .font(.callout)
                             .foregroundStyle(.secondary)

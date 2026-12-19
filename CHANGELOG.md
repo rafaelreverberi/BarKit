@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1
+
+### English
+
+- **Menu Bar settings** keep the grouped view ready between tab switches and refresh the app list in the background.
+- **Software Update** displays formatted notes for the installed version and for available updates.
+- **BarKit Login** checks the installed app's path after updates. Reopening BarKit brings forward the running instance.
+
+### Deutsch
+
+- Die **Menüleisten-Einstellungen** behalten die gruppierte Ansicht beim Tabwechsel bei und aktualisieren die App-Liste im Hintergrund.
+- **Softwareaktualisierung** zeigt formatierte Hinweise zur installierten Version und zu verfügbaren Updates.
+- **BarKit Login** prüft den Pfad der installierten App nach Updates. Beim erneuten Öffnen übernimmt die laufende Instanz.
+
 ## 0.2.0 — 2026-12-18
 
 ### English

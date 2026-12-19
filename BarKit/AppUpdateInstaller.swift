@@ -90,6 +90,11 @@ struct AppUpdateInstaller: AppUpdateInstalling, Sendable {
           sleep 0.1
           i=$((i + 1))
         done
+        if kill -0 "$pid" 2>/dev/null; then
+          printf '%s\\n' 'BarKit is still running. Update cancelled before replacing the app.'
+          rm -f "$0"
+          exit 1
+        fi
         parent="$(dirname "$app")"
         incoming="$parent/.BarKit.incoming.$$"
         previous="$parent/.BarKit.previous.$$"

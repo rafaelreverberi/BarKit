@@ -7,18 +7,46 @@ import SwiftUI
 @MainActor
 struct BarKitApp {
     static func main() {
-        let app = NSApplication.shared
         let environment = ProcessInfo.processInfo.environment
         if environment["BARKIT_TEST_HOST"] == "1" || environment["XCTestConfigurationFilePath"] != nil {
-            app.run()
+            NSApplication.shared.run()
             return
         }
-        if ProcessInfo.processInfo.arguments.contains("--background") {
-            let bundleID = Bundle.main.bundleIdentifier ?? "dev.privora.BarKit"
-            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-                .filter { $0.processIdentifier != getpid() && !$0.isTerminated }
-            if !others.isEmpty { exit(0) }
+
+        let background = ProcessInfo.processInfo.arguments.contains("--background")
+        let lockURL = FileManager.default.temporaryDirectory.appendingPathComponent("dev.privora.BarKit.instance")
+        let lock = open(lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+        guard lock >= 0 else {
+            NSLog("BarKit could not open its instance lock: %d", errno)
+            return
         }
+        defer { close(lock) }
+        if flock(lock, LOCK_EX | LOCK_NB) != 0 {
+            if !background && errno == EWOULDBLOCK {
+                DistributedNotificationCenter.default().postNotificationName(
+                    AppController.reopenNotification, object: nil, userInfo: nil, deliverImmediately: true
+                )
+            }
+            return
+        }
+
+        // Earlier builds have no lock. Reopen an already running older copy
+        // through Launch Services while users transition to this version.
+        let current = NSRunningApplication.current
+        if let bundleID = Bundle.main.bundleIdentifier,
+           let existing = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first(where: {
+               $0.processIdentifier != getpid() && $0.isFinishedLaunching && !$0.isTerminated &&
+                   ($0.launchDate ?? .distantPast) < (current.launchDate ?? .now)
+           }) {
+            if !background, let url = existing.bundleURL {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+                process.arguments = [url.path]
+                try? process.run()
+            }
+            return
+        }
+        let app = NSApplication.shared
         let delegate = AppController()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
@@ -27,6 +55,7 @@ struct BarKitApp {
 
 @MainActor @Observable
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    static let reopenNotification = Notification.Name("dev.privora.BarKit.reopen")
     let engine: MenuBarEngine
     let updater: AppUpdater
     private let backend: DirectMenuBarBackend
@@ -64,6 +93,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.engine = MenuBarEngine(backend: backend, store: .applicationStore)
         self.updater = AppUpdater()
         super.init()
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(reopenFromOtherInstance), name: Self.reopenNotification,
+            object: nil, suspensionBehavior: .deliverImmediately
+        )
         updater.onPresentWindow = { [weak self] in self?.showUpdateWindow() }
         updater.onRequestTermination = { NSApp.terminate(nil) }
         updater.onLanguageChange = { [weak self] in self?.updateWindowController?.refreshLanguage() }
@@ -118,8 +151,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         loginEnabled = loginItem.isEnabled
-        reconcileLoginItem()
         engine.updateAuthorization()
+    }
+
+    @objc private func reopenFromOtherInstance(_ notification: Notification) {
+        showSettings()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -294,19 +330,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Restores the login setting after an update and keeps the LaunchAgent path current.
     /// It also migrates a saved setting from the earlier system login-item API.
     private func reconcileLoginItem() {
-        loginEnabled = loginItem.isEnabled
-        guard engine.configuration.preferences.launchAtLogin == true else { return }
-        if !loginEnabled {
-            do {
+        let preference = engine.configuration.preferences.launchAtLogin
+        defer { loginEnabled = loginItem.isEnabled }
+        do {
+            if preference == false && loginItem.hasRegistration {
+                try loginItem.disable()
+            } else if preference == true || (preference == nil && loginItem.hasRegistration) {
                 try loginItem.enable()
-                loginEnabled = loginItem.isEnabled
-            } catch {
-                loginEnabled = loginItem.isEnabled
             }
-            return
+        } catch {
+            engine.record(error)
         }
-        loginItem.refreshIfEnabled()
-        loginEnabled = loginItem.isEnabled
     }
 
     @objc private func toggleVisibility() {

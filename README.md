@@ -25,14 +25,20 @@ BarKit prüft im Hintergrund die neuesten [GitHub Releases](https://github.com/r
 
 Solange das Repository privat ist, liefert die GitHub-API keine Releases und die Update-Prüfung meldet, dass noch kein Update-Kanal verfügbar ist. Sobald das Repository öffentlich ist, findet BarKit neue Versionen automatisch.
 
-Damit die Versionshinweise in beiden Sprachen erscheinen, formatiere den Text eines GitHub-Releases so:
+Schreibe die Versionshinweise in der GitHub-Release-Beschreibung in Markdown. BarKit zeigt Überschriften, Absätze, Listen, Hervorhebungen, Code und Links. Mit `## English` und `## Deutsch` wählt BarKit den Text in der jeweiligen App-Sprache:
 
 ```markdown
 ## English
-- What changed
+
+### Improvements
+- **Menu Bar** opens faster.
+- See the [release history](https://github.com/rafaelreverberi/BarKit/releases).
 
 ## Deutsch
-- Was sich geändert hat
+
+### Verbesserungen
+- Die **Menüleiste** öffnet schneller.
+- Siehe [Versionsverlauf](https://github.com/rafaelreverberi/BarKit/releases).
 ```
 
 Ohne diese Überschriften zeigt BarKit den gesamten Text in beiden Sprachen an. Nach jedem Release `./script/package_dmg.sh` ausführen und das DMG samt `SHA256SUMS.txt` als Release-Assets hochladen.

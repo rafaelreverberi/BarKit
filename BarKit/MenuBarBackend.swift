@@ -21,7 +21,6 @@ protocol MenuBarBackend {
     func setAllowed(_ allowed: Bool, for id: String) async throws
 }
 
-@MainActor
 enum MenuBarInventory {
     static func isOrdinary(id: String, url: URL) -> Bool {
         let identifier = id.lowercased()
@@ -66,7 +65,6 @@ enum MenuBarInventory {
     }
 }
 
-@MainActor
 private enum AX {
     static func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
         var result: CFTypeRef?

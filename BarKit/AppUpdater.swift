@@ -231,10 +231,6 @@ final class AppUpdater {
                 guard let hash = ChecksumFile.hash(for: dmg.name, in: text) else { throw UpdateError.checksumUnavailable }
                 checksum = hash
             }
-            if let checksum {
-                let actual = try AppUpdateInstaller.sha256(of: fileURL)
-                guard actual == checksum.lowercased() else { throw UpdateError.checksumMismatch }
-            }
             let installer = self.installer
             let destinationApp = self.destinationApp
             let updatesDirectory = self.updatesDirectory

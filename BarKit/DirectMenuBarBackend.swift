@@ -95,25 +95,29 @@ final class DirectMenuBarBackend: MenuBarBackend {
     }
 
     func scan(includePositions: Bool) async throws -> [MenuBarApp] {
-        let list = try readList()
-        let workspace = NSWorkspace.shared
-        let runningApps = workspace.runningApplications
-        var found: [String: URL] = [:]
-        let apps = list.states.compactMap { id, allowed -> MenuBarApp? in
-            let running = runningApps.first { $0.bundleIdentifier == id }
-            let localURLs = [running?.bundleURL, knownApps[id]].compactMap { $0 }
-            let url = localURLs.first { MenuBarInventory.isInstalled(id: id, url: $0) }
-                ?? workspace.urlForApplication(withBundleIdentifier: id).flatMap {
-                    MenuBarInventory.isInstalled(id: id, url: $0) ? $0 : nil
-                }
-            guard let url else { return nil }
-            found[id] = url
-            let name = running?.localizedName ?? FileManager.default.displayName(atPath: url.deletingPathExtension().path)
-            return MenuBarApp(id: id, name: name, allowed: allowed, url: url, running: running != nil,
-                              positions: includePositions ? MenuBarInventory.positions(for: running) : [])
-        }
-        knownApps = found
-        observedValues = list.states
+        guard authorized else { throw Failure.access }
+        let file = Self.file
+        let knownApps = self.knownApps
+        let (apps, states) = try await Task.detached(priority: .userInitiated) {
+            let states = try TrackedMenuBarApps(preferences: Data(contentsOf: file)).states
+            let workspace = NSWorkspace.shared
+            let runningApps = workspace.runningApplications
+            let apps = states.compactMap { id, allowed -> MenuBarApp? in
+                let running = runningApps.first { $0.bundleIdentifier == id }
+                let localURLs = [running?.bundleURL, knownApps[id]].compactMap { $0 }
+                let url = localURLs.first { MenuBarInventory.isInstalled(id: id, url: $0) }
+                    ?? workspace.urlForApplication(withBundleIdentifier: id).flatMap {
+                        MenuBarInventory.isInstalled(id: id, url: $0) ? $0 : nil
+                    }
+                guard let url else { return nil }
+                let name = running?.localizedName ?? FileManager.default.displayName(atPath: url.deletingPathExtension().path)
+                return MenuBarApp(id: id, name: name, allowed: allowed, url: url, running: running != nil,
+                                  positions: includePositions ? MenuBarInventory.positions(for: running) : [])
+            }
+            return (apps.sorted { $0.id < $1.id }, states)
+        }.value
+        self.knownApps = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0.url) })
+        observedValues = states
         return apps
     }
 
