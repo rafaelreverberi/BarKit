@@ -1,51 +1,90 @@
-# BarKit
+<div align="center">
+  <img src="BarKit/Assets.xcassets/BrandMark.imageset/BarKit.png" width="108" alt="BarKit app icon" />
+  <h1>BarKit</h1>
+  <p><strong>Choose which apps show in your Mac’s menu bar.</strong></p>
+  <p>Keep a few icons in view, tuck the rest away, and reveal them with a click or a shortcut.</p>
+  <p><sub>macOS 27 or later · Apple Silicon and Intel</sub></p>
+  <p>
+    <a href="https://github.com/rafaelreverberi/BarKit/releases/latest"><strong>Download for Mac</strong></a> ·
+    <a href="#install">Install</a> ·
+    <a href="CHANGELOG.md">Changelog</a>
+  </p>
+  <a href="docs/screenshots/menu-bar.png">
+    <img src="docs/screenshots/menu-bar.png" width="880" alt="BarKit’s Menu Bar settings, showing a preview of the three visibility rules above a searchable list of apps." />
+  </a>
+</div>
 
-<img src="BarKit/Assets.xcassets/BrandMark.imageset/BarKit.png" width="96" alt="BarKit App-Icon">
+## Make the menu bar yours
 
-**Deine Menüleiste, deine Regeln.** BarKit verwaltet die Sichtbarkeit von Drittanbieter-Apps in der macOS-Menüleiste. Die App ist nativ in Swift, SwiftUI und AppKit gebaut und läuft lokal auf deinem Mac.
+Choose a rule for each app BarKit can identify in the macOS menu bar settings.
 
-## Funktionen
+| Rule | What happens |
+| --- | --- |
+| **Always visible** | BarKit keeps the app’s macOS visibility switch on. |
+| **Hideable** | The app appears when you reveal your hideable icons. |
+| **Always hidden** | BarKit keeps the app’s macOS visibility switch off. |
 
-- Pro App wählen, ob ihre Symbole immer sichtbar, ausblendbar oder immer ausgeblendet sind.
-- Ausblendbare Apps per Tastenkombination oder über ein optionales Menüleistenelement umschalten.
-- Bei einem Fensterwechsel oder nach einem Timer automatisch ausblenden.
-- Apps durchsuchen, den aktuellen macOS-Schalter prüfen und gespeicherte Einstellungen wiederherstellen.
-- Mit einer interaktiven Einführung starten und zwischen den Einstellungsbereichen über eine native Liquid-Glass-Leiste wechseln.
-- Updates automatisch aus GitHub Releases laden, prüfen und mit zweisprachigem Changelog installieren.
+Press **Control–Space** to reveal or hide the middle group. You can change the shortcut in **Keyboard**, or use BarKit’s optional menu bar item as an arrow or an invisible click area. Right-click the item for settings and more actions.
 
-## DMG installieren
+**Smart** auto-hide waits until you switch windows. **Timer** hides the group after a delay you choose. macOS handles icon order, available space and system items such as Wi-Fi and Control Center. Each rule applies to the whole app.
 
-Lade das Universal-DMG aus den [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases). Der Download ist für Personen mit Zugriff auf das private Repository verfügbar. Öffne das DMG und ziehe **BarKit** in **Programme**. Der Build unterstützt Apple Silicon und Intel auf kompatiblen Macs mit macOS 27 oder neuer.
+## Install
 
-BarKit ist ad hoc signiert und hat keine Apple-Notarisierung. macOS kann beim ersten Öffnen eine Warnung anzeigen. Wenn du dich für die Freigabe entscheidest, öffne nach dem ersten Startversuch **Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen** und bestätige anschliessend **Öffnen**. [Apple zur Freigabe beim ersten Start](https://support.apple.com/de-ch/102445)
+1. Download the universal DMG from the [latest GitHub release](https://github.com/rafaelreverberi/BarKit/releases/latest).
+2. Open the DMG, drag **BarKit** into **Applications**, then launch it from there.
+3. Follow the welcome tour. When asked, select the **Preferences** folder for Control Center so BarKit can read and change the relevant visibility switches.
+
+The DMG is ad hoc signed and has no Apple notarization. macOS may ask for approval on first launch. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/onboarding-access.png"><img src="docs/screenshots/onboarding-access.png" alt="The setup screen explaining why BarKit asks for access to the Control Center Preferences folder." /></a>
+      <sub>Grant folder access</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/onboarding-practice.png"><img src="docs/screenshots/onboarding-practice.png" alt="The practice screen with a sample menu bar for trying the reveal shortcut." /></a>
+      <sub>Try the toggle in the guided tour</sub>
+    </td>
+  </tr>
+</table>
+
+## Settings
+
+**General** covers login, auto-hide, appearance, language and updates. **Keyboard** lets you record a shortcut and check it for conflicts. The app interface is available in English and German.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/general.png"><img src="docs/screenshots/general.png" alt="General settings showing language, background launch, menu bar item and appearance options." /></a>
+      <sub>General</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/keyboard.png"><img src="docs/screenshots/keyboard.png" alt="Keyboard settings showing the configurable menu bar toggle and the Quit BarKit shortcut." /></a>
+      <sub>Keyboard</sub>
+    </td>
+  </tr>
+</table>
+
+Explore the [welcome screen](docs/screenshots/onboarding-welcome.png), [rule preview](docs/screenshots/onboarding-ready.png) or [Diagnostics](docs/screenshots/diagnostics.png).
+
+## Local access and recovery
+
+BarKit uses the Control Center Preferences folder you select. It changes only the visibility field for identifiable third-party apps and saves each switch’s original value before first changing it. Your rules and recovery data stay on your Mac. Core features work offline and require no account, screen recording or keystroke monitoring.
+
+BarKit contacts GitHub for software updates when you check manually or enable automatic checks. **Diagnostics → Report a Problem…** opens a GitHub issue draft with your app version, macOS version, Mac architecture and app language. You choose what to submit.
+
+Before uninstalling, use **Diagnostics → Restore Switches…** to restore the macOS switches changed by BarKit. If a visible icon falls out of sync with its rule, **Diagnostics → Reload Menu Bar** asks macOS to reload the menu bar and reapplies your saved rules.
 
 ## Updates
 
-BarKit prüft im Hintergrund die neuesten [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases). Standardmässig sucht die App automatisch nach Updates, lädt neue Versionen herunter, prüft die SHA-256-Prüfsumme aus `SHA256SUMS.txt` sowie die App-Signatur und zeigt die Versionshinweise auf Deutsch und Englisch an. Nach einem Klick auf **Installieren und neu starten** oder beim nächsten Beenden ersetzt BarKit die App und startet sie neu. Unter **Allgemein → Updates** und unter **Diagnose → Über BarKit** sowie im BarKit-Menü kannst du Updates auch manuell prüfen und die Automatik abschalten.
+Choose **General → Updates → Check for Updates…** to check GitHub Releases. BarKit shows the release notes in your app language and can download and prepare updates automatically. A prepared update installs when you choose **Install and Relaunch** or the next time you quit BarKit. You can turn automatic checks and installs off in **General**.
 
-Solange das Repository privat ist, liefert die GitHub-API keine Releases und die Update-Prüfung meldet, dass noch kein Update-Kanal verfügbar ist. Sobald das Repository öffentlich ist, findet BarKit neue Versionen automatisch.
+While the repository is private, use GitHub Releases from an account with access. The in-app update feed uses GitHub’s public release endpoint.
 
-Schreibe die Versionshinweise in der GitHub-Release-Beschreibung in Markdown. BarKit zeigt Überschriften, Absätze, Listen, Hervorhebungen, Code und Links. Mit `## English` und `## Deutsch` wählt BarKit den Text in der jeweiligen App-Sprache:
+## Build from source
 
-```markdown
-## English
-
-### Improvements
-- **Menu Bar** opens faster.
-- See the [release history](https://github.com/rafaelreverberi/BarKit/releases).
-
-## Deutsch
-
-### Verbesserungen
-- Die **Menüleiste** öffnet schneller.
-- Siehe [Versionsverlauf](https://github.com/rafaelreverberi/BarKit/releases).
-```
-
-Ohne diese Überschriften zeigt BarKit den gesamten Text in beiden Sprachen an. Nach jedem Release `./script/package_dmg.sh` ausführen und das DMG samt `SHA256SUMS.txt` als Release-Assets hochladen.
-
-## Aus dem Quellcode starten
-
-Du brauchst **macOS 27 oder neuer** und **Xcode 27 mit macOS-SDK 27**. Geprüft wurde mit macOS und Xcode 27.3. Das Xcode-Projekt und alle benötigten App-Assets sind im Repository enthalten.
+You’ll need Xcode 27 and the macOS 27 SDK. BarKit uses Swift 6, AppKit and SwiftUI.
 
 ```sh
 git clone https://github.com/rafaelreverberi/BarKit.git
@@ -53,43 +92,6 @@ cd BarKit
 ./script/build_and_run.sh --verify
 ```
 
-Für den Clone ist Zugriff auf dieses private Repository nötig. Das Skript baut die lokal signierte App unter `build/BarKit.app` und öffnet sie. Du kannst auch `BarKit.xcodeproj` in Xcode öffnen und das Schema **BarKit** starten. Starte jeweils nur eine laufende Kopie.
+The script builds, verifies and opens `build/BarKit.app`. You can also open `BarKit.xcodeproj` and run the **BarKit** scheme in Xcode.
 
-Beim ersten Start führt BarKit durch die Ordnerfreigabe. Wähle im Dialog den Ordner **Preferences** von `group.com.apple.controlcenter` und klicke auf **Ordner freigeben**. Anschliessend kannst du im Bereich **Menüleiste** pro App eine Regel festlegen. Unter **Diagnose → Einführung erneut anzeigen …** lässt sich die Einführung jederzeit wieder öffnen.
-
-Unter **General → Language** wählst du die App-Sprache. Beim ersten Start verwendet BarKit Englisch.
-
-## Bedienung
-
-| Standardkürzel | Aktion |
-| --- | --- |
-| ⌃ Leertaste | Ausblendbare Symbole umschalten |
-| ⌘Q | BarKit beenden |
-
-Unter **Tastatur** kannst du die konfigurierbaren Kürzel ändern und Konflikte prüfen. ⌃ Leertaste kann mit dem Wechsel der macOS-Eingabequelle kollidieren.
-
-- Unter **Allgemein → Menüleiste** wählst du **Pfeil**, **Unsichtbare Klickfläche** oder **Aus**. Ein Linksklick schaltet um. Ein Rechts- oder ⌃-Klick öffnet das BarKit-Menü.
-- Unter **Allgemein → Automatisch ausblenden** wählst du **Smart**, **Timer** oder **Aus**. Smart lässt die Symbole bei der Interaktion mit der Menüleiste sichtbar und blendet sie beim Wechsel in ein anderes Fenster wieder aus.
-- Über **Beim Anmelden im Hintergrund starten** kannst du BarKit ohne sichtbares Fenster starten lassen. Finder, Spotlight oder das BarKit-Menü öffnen die Einstellungen wieder.
-
-## Lokaler Zugriff und Wiederherstellung
-
-BarKit liest die App-Liste aus dem von dir freigegebenen Control-Center-Ordner und ändert dort die Sichtbarkeitsschalter für eindeutig zugeordnete Drittanbieter-Apps. Die Regeln, Originalwerte und Sicherungen liegen in `~/Library/Application Support/BarKit/`. Für diese Funktion braucht BarKit keine Bildschirmaufnahme.
-
-Eine Regel gilt für alle Menüleistensymbole derselben App. macOS entscheidet über Symbolposition, Überlauf und verfügbaren Platz. Die Anbindung an die Control-Center-App-Liste hängt vom macOS-Format ab. Falls der sichtbare Zustand hinter dem gespeicherten Wert zurückbleibt, kannst du unter **Diagnose** die macOS-Menüleiste neu laden.
-
-Vor einer Deinstallation klicke unter **Diagnose → Vor der Deinstallation** auf **Schalter zurücksetzen …**. BarKit stellt dann die geänderten macOS-Schalter wieder her und pausiert die Regeln. Deaktiviere anschliessend den Anmeldestart und beende die App. Beim regulären Beenden bleiben die aktuellen Sichtbarkeitsschalter bestehen.
-
-## Entwicklung und Tests
-
-```sh
-xcodebuild -project BarKit.xcodeproj -scheme BarKit \
-  -destination 'platform=macOS' -derivedDataPath build/DerivedData test
-```
-
-Die Tests verwenden ein kontrolliertes Backend und temporäre Konfigurationen. Das mitgelieferte Projekt lässt sich direkt bauen. XcodeGen brauchst du nur, wenn du nach einer Änderung an `project.yml` das Projekt mit `xcodegen generate` neu erzeugen willst.
-
-- [Technische Recherche und bekannte Grenzen](RESEARCH.md)
-- [Testprotokoll und manuelle Prüfungen](TESTING.md)
-
-Das Release-DMG samt SHA-256-Prüfsumme wird mit `./script/package_dmg.sh` nach `build/distribution/` gebaut. Für die Erstellung werden Xcode, ImageMagick und `uv` benötigt. Das Installationsfenster verwendet den Pro-Black-Hintergrund aus dem Onboarding und einen statischen Export des mit SwiftUI Liquid Glass gerenderten Schriftzugs. Der Renderer liegt in `script/dmg_glass_wordmark.swift`, der Retina-Export in `script/dmg_assets/ProBlack.png`.
+[Technical notes](RESEARCH.md) · [Tests and release packaging](TESTING.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/rafaelreverberi/BarKit/issues)

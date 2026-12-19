@@ -1,42 +1,54 @@
-# Testprotokoll
+# Testing and releases
 
-15. Dezember 2026 · Apple Silicon · macOS 27.3 (26C62) · Xcode 27.3 (27C47) · macOS-SDK 27.3
+Run the BarKit test scheme on macOS with Xcode 27 and the macOS 27 SDK.
 
-## Automatisierte Tests
+```sh
+xcodebuild -project BarKit.xcodeproj -scheme BarKit \
+  -destination 'platform=macOS' -derivedDataPath build/DerivedData test
+```
 
-`xcodebuild -project BarKit.xcodeproj -scheme BarKit -destination 'platform=macOS' -derivedDataPath build/DerivedData test` · **23 Tests bestanden.**
+The test suite for BarKit 0.2.1 (build 7) passed **39 tests** on Apple Silicon with macOS 27.3 and Xcode 27.3. Engine tests use a controlled backend and temporary configuration files. The updater tests use local fixtures and mocked release and installation clients.
 
-| Bereich | Geprüft |
+| Area | Covered behavior |
 | --- | --- |
-| Sichtbarkeit | Drei Regeln, schneller Wechsel, Übernahme alter Timer-Einstellungen und Smart-Modus bis zum Fokuswechsel |
-| Deinstallierte Apps | Regeln für fehlende Apps bleiben gespeichert. Sie blockieren keine verfügbaren Regeln, den Smart-Modus oder das Fortsetzen nach einer Wiederherstellung. |
-| Live-Menüleiste | Die bekannte veraltete Prozessreihenfolge wird erkannt. Das Anwenden bereits gespeicherter Regeln löst die Prüfung aus, ein reiner Lesescan führt sie nicht aus. |
-| Statusabgleich | Externe Änderungen ändern die Anzeige ohne Schreibzugriff oder Regeländerung. Bei fehlendem Zugriff bleibt der letzte gelesene Wert erhalten. |
-| Persistenz | JSON-Roundtrip, Sicherung, inkompatible Version, Wiederherstellung nach unterbrochener Änderung |
-| Reguläres Beenden | Die Engine beendet ausstehende Änderungen. Ein ausgeblendeter Schalter und sein Wiederherstellungseintrag bleiben beim Beenden und nach dem Neustart erhalten. |
-| Menüleiste und Tastatur | Alte Einstellung für das App-Symbol wird als Pfeil gelesen, unsichtbarer und deaktivierter Modus bleiben unterscheidbar. Das Einstellungs-Kürzel ist nicht registrierbar. ⌃Q ist fest belegt. |
-| Control-Center-Daten | Nur eindeutige, gültige Einträge werden geändert. Fremde Zeilen und zusätzliche Felder bleiben erhalten. Apples System-Apps und Systempfade sind ausgeschlossen. |
+| Visibility | The three rules, consecutive toggles, restored timer settings and Smart auto-hide. |
+| Missing apps | Saved rules survive unavailable apps without preventing operations on installed apps. |
+| Live synchronization | The known stale-process pattern, recovery when applying rules and read-only status scans. |
+| Status and storage | External changes, missing folder access, JSON round trips, backups, incompatible versions and interrupted writes. |
+| Quit and reopen | Pending writes finish on orderly quit. Confirmed visibility and recovery entries survive relaunch. |
+| Keyboard and menu bar | Legacy settings migration, configurable toggle shortcuts and fixed Quit behavior. |
+| Control Center data | Only unique, valid third-party records are edited. Unknown rows, system entries and extra fields are preserved. |
+| Login | LaunchAgent migration, installed-app selection, failed registration and disabling the agent. |
+| Updates | Release selection, checksums, up-to-date and unavailable feeds, download and installation handoff, and bilingual Markdown notes. |
 
-Die Engine-Tests verwenden ein kontrolliertes Backend und temporäre Konfigurationsdateien.
+## Local integration
 
-## Lokale Integration
+The December 15, 2026, runs used an Apple Silicon Mac running macOS 27.3 (26C62), Xcode 27.3 (27C47) and the macOS 27.3 SDK.
 
-- `./script/build_and_run.sh --verify` baute und startete `build/BarKit.app`.
-- Linksklick auf den Pfeil schaltete bei geschlossenem Fenster um. Rechtsklick zeigte im aktualisierten Build **Open Settings** und **Quit**. **Open Settings** öffnete das Fenster. Die Klickaktionen nutzen auch bei unsichtbarer Klickfläche dasselbe Menüleistenobjekt. **Aus** entfernte das Menüleistenobjekt.
-- Die Live-Probe blendete die Apps bei geschlossenem Fenster über den Pfeil ein und beobachtete die anschliessende automatische Ausblendung mit konfiguriertem 10-Sekunden-Intervall.
-- Smart liess die Apps bei geöffnetem Menü länger als die eingestellte Timer-Dauer von fünf Sekunden sichtbar. Der anschliessende App-Wechsel blendete sie wieder aus. Ein Klick ins bereits aktive Vorschau-Fenster liess die Symbole zunächst sichtbar. Nach einem Menüleisten-Kontakt blendete der nächste Klick in dieses Fenster die Symbole wieder aus.
-- Eine Test-App mit gespeicherter Regel wurde aus dem Installationsordner entfernt. Ihre Regel erschien als nicht verfügbar. **Fortsetzen** wendete die Regel einer weiterhin installierten App an, obwohl ein Wiederherstellungseintrag einer fehlenden App bestehen blieb. Die Testregel wurde anschliessend entfernt.
-- Bei einem realen Ausfall waren OneDrive und Only Switch als deaktiviert gespeichert, ihre Symbole standen aber noch in der Leiste. Nach dem Neustart des Menüleistenprozesses übernahm macOS die gespeicherten Werte. Der Diagnoseknopf löste anschliessend erfolgreich einen gezielten Neustart aus. Zwei normale Hotkey-Wechsel wurden im neuen Build bestätigt, ohne den gesunden Menüleistenprozess erneut zu starten.
-- Das bisherige Einstellungs-Kürzel ⌥ ⇧ Leertaste öffnete von Finder aus kein BarKit-Fenster. Das erneute Öffnen der App brachte das Einstellungsfenster zurück.
-- ⌃Q beendete BarKit im Hintergrund. Die bestätigten ausgeschalteten Schalter und die Einträge zur Wiederherstellung waren weiterhin gespeichert. Die Systemeinstellungen wurden nicht gestartet.
-- Ein Start mit `--background` öffnete kein Fenster. Bei erneutem Öffnen der App war das Fenster wieder verfügbar. Ein tatsächliches Ab- und Anmelden wurde für diese Änderung nicht durchgeführt.
+- `./script/build_and_run.sh --verify` built and launched the app. The menu bar arrow toggled icons with the settings window closed. Right-click opened the BarKit menu. The invisible click area used the same status item and the **Off** setting removed it.
+- **Timer** hid the test icons after the configured ten-second interval. **Smart** left icons visible while a menu was open. Switching to another app then hid them. Clicking an already active window left the icons visible until the next window click after using the menu bar.
+- Removing a test app left its rule visible as unavailable. Resuming still applied the rule for another installed app. The temporary test rule was removed afterward.
+- In the observed OneDrive and Only Switch mismatch, the saved switches were already off. Restarting the menu bar process applied them. The Diagnostics reload performed the same recovery. Two subsequent hotkey toggles left the healthy menu bar process running.
+- The retired settings shortcut did not open BarKit from Finder. Opening BarKit again brought its window forward. The tested quit path preserved the saved switch and journal entries without launching System Settings.
+- In the direct-access test, the previous Control Center folder grant was reused. The confirmed stored values changed after about 126 ms for hiding and 101 ms for revealing, with BarKit’s window closed and System Settings quit. These figures are observations of the stored state from one Mac.
 
-## Direktzugriff
+For **0.2.1**, the background launch and reopen test kept one running process. The settings tabs and installed release notes were also exercised in the local build. The DMG was mounted, its bundled version and architecture were checked, and both release assets were downloaded from GitHub and compared with the local files.
 
-Der zuvor auf diesem Mac erteilte Zugriff auf den Control-Center-Preferences-Ordner wurde vom neuen Release erkannt. Die früheren Live-Messungen zum Direktzugriff bestätigten das Ausblenden und Einblenden nach ungefähr 126 und 101 Millisekunden bei geschlossenem BarKit-Fenster und vollständig beendeten Systemeinstellungen. Die Werte messen den bestätigten Speicherzustand.
+## Manual checks
 
-## Offene manuelle Prüfungen
+- Enable login launch from a copy installed under **Applications**, then check actual logout and login or a full restart.
+- Repeat the wake, display and Space transitions on the supported configurations you want to cover, including full screen and displays with different menu bar widths.
+- In a dedicated test configuration, force-quit BarKit after changing a switch. Check recovery after relaunch and after revoking the folder grant.
+- For live update checks, use a publicly readable GitHub release feed. An authenticated download from a private repository verifies that the asset is available to collaborators. The app uses the unauthenticated feed.
 
-- Anmeldeobjekt aus einer dauerhaft installierten App aktivieren und den Start nach tatsächlicher Ab- und Anmeldung oder einem Neustart prüfen.
-- Mac schlafen legen und aufwecken. Externes Display mit anderer Breite anschliessen und entfernen, verschiedene Spaces und Vollbildfenster prüfen.
-- Den Release-Prozess bei geändertem Schalter gewaltsam beenden und den Wiederherstellungspfad bei entzogener Ordnerfreigabe testen.
+## Package a release
+
+```sh
+./script/package_dmg.sh
+cd build/distribution
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+The script needs Xcode, ImageMagick and `uv`. It produces an ad hoc signed universal DMG and `SHA256SUMS.txt`. Before upload, mount the DMG and check the bundled version and build, the `arm64` and `x86_64` slices, and the **Applications** link. Upload the two files together to the matching tag’s GitHub release.
+
+Write release notes in Markdown. Use `## English` and `## Deutsch` in the GitHub release description so the app can choose the appropriate section. Headings, paragraphs, lists, emphasis, code and links are rendered in the updater. Add the same release to [CHANGELOG.md](CHANGELOG.md), which is bundled with the app for the installed-version notes.
