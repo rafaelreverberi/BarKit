@@ -1,22 +1,47 @@
 <div align="center">
-  <img src="BarKit/Assets.xcassets/BrandMark.imageset/BarKit.png" width="108" alt="BarKit app icon" />
+  <img src="BarKit/Assets.xcassets/BrandMark.imageset/BarKit.png" width="108" height="108" alt="BarKit app icon" />
   <h1>BarKit</h1>
-  <p><strong>Choose which apps show in your Mac’s menu bar.</strong></p>
-  <p>Keep a few icons in view, tuck the rest away, and reveal them with a click or a shortcut.</p>
-  <p><sub>macOS 27 or later · Apple Silicon and Intel</sub></p>
+  <p><strong>Choose which apps appear in your Mac’s menu bar.</strong><br />
+  Keep your everyday icons in view and reveal the rest with a click or a shortcut.</p>
   <p>
-    <a href="https://github.com/rafaelreverberi/BarKit/releases/latest"><strong>Download for Mac</strong></a> ·
-    <a href="#install">Install</a> ·
-    <a href="CHANGELOG.md">Changelog</a>
+    <a href="#install"><img src="docs/badges/macos.svg" height="34" alt="macOS 27 or later" /></a>
+    <a href="https://www.swift.org/"><img src="docs/badges/swift.svg" height="34" alt="Built with Swift 6" /></a>
+    <a href="#install"><img src="docs/badges/universal.svg" height="34" alt="Universal build for Apple Silicon and Intel" /></a>
+  </p>
+  <p>
+    <a href="https://github.com/rafaelreverberi/BarKit/releases/download/v0.2.1/BarKit-0.2.1-macOS-Universal.dmg"><img src="docs/badges/download-for-mac.svg" width="216" height="49" alt="Download BarKit 0.2.1 for Mac" /></a>
+    <br />
+    <sub><a href="https://github.com/rafaelreverberi/BarKit/releases/latest">Latest release</a> · <a href="#install">Installation help</a></sub>
   </p>
   <a href="docs/screenshots/onboarding-welcome.webp">
-    <img src="docs/screenshots/onboarding-welcome.webp" width="880" alt="BarKit’s welcome screen with the app icon and the headline ‘Room for what matters.’" />
+    <img src="docs/screenshots/onboarding-welcome.webp" width="860" alt="The BarKit welcome window, with the headline ‘Room for what matters.’" />
   </a>
 </div>
 
-## Make the menu bar yours
+## Install
 
-Choose a rule for each app BarKit can identify in the macOS menu bar settings.
+1. Download the DMG, open it, and drag **BarKit** into **Applications**.
+2. Open BarKit and follow the short welcome tour.
+3. When prompted, select the Control Center **Preferences** folder. BarKit uses this access to change which third-party apps appear in your menu bar.
+
+BarKit runs on **macOS 27 or later**. The same DMG works on Apple Silicon and Intel Macs. The app is ad hoc signed and has no Apple notarization, so macOS may ask for approval the first time you open it. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/onboarding-folder-access.webp"><img src="docs/screenshots/onboarding-folder-access.webp" alt="The setup screen explaining the Control Center Preferences folder grant." /></a><br />
+      <sub>Grant folder access</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/screenshots/onboarding-toggle-icons.webp"><img src="docs/screenshots/onboarding-toggle-icons.webp" alt="The practice screen with a sample menu bar for trying the reveal shortcut." /></a><br />
+      <sub>Try showing and hiding icons</sub>
+    </td>
+  </tr>
+</table>
+
+## Set up your menu bar
+
+In **Menu Bar**, give each supported app one of three rules.
 
 | Rule | What happens |
 | --- | --- |
@@ -24,69 +49,39 @@ Choose a rule for each app BarKit can identify in the macOS menu bar settings.
 | **Hideable** | The app appears when you reveal your hideable icons. |
 | **Always hidden** | BarKit keeps the app’s macOS visibility switch off. |
 
-Press **Control–Space** to reveal or hide the middle group. You can change the shortcut in **Keyboard**, or use BarKit’s optional menu bar item as an arrow or an invisible click area. Right-click the item for settings and more actions.
+Press **Control–Space** or click the optional BarKit item to toggle your hideable icons. **Smart** auto-hide waits until you switch windows. **Timer** hides the group after a delay you choose. macOS handles icon order, available space and system items such as Wi-Fi and Control Center.
 
-**Smart** auto-hide waits until you switch windows. **Timer** hides the group after a delay you choose. macOS handles icon order, available space and system items such as Wi-Fi and Control Center. Each rule applies to the whole app.
-
-## Install
-
-1. Download the universal DMG from the [latest GitHub release](https://github.com/rafaelreverberi/BarKit/releases/latest).
-2. Open the DMG, drag **BarKit** into **Applications**, then launch it from there.
-3. Follow the welcome tour. When asked, select the **Preferences** folder for Control Center so BarKit can read and change the relevant visibility switches.
-
-The DMG is ad hoc signed and has no Apple notarization. macOS may ask for approval on first launch. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
+Use **General** to set background launch, auto-hide and updates. Use **Keyboard** to change the toggle shortcut. The app is available in English and German.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/onboarding-folder-access.webp"><img src="docs/screenshots/onboarding-folder-access.webp" alt="The setup screen explaining why BarKit asks for access to the Control Center Preferences folder." /></a>
-      <sub>Grant folder access</sub>
+      <a href="docs/screenshots/settings-general.webp"><img src="docs/screenshots/settings-general.webp" alt="General settings showing language, background launch and appearance." /></a><br />
+      <sub>General settings</sub>
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/onboarding-toggle-icons.webp"><img src="docs/screenshots/onboarding-toggle-icons.webp" alt="The practice screen with a sample menu bar for trying the reveal shortcut." /></a>
-      <sub>Try the toggle in the guided tour</sub>
+      <a href="docs/screenshots/settings-keyboard.webp"><img src="docs/screenshots/settings-keyboard.webp" alt="Keyboard settings showing the configurable menu bar toggle." /></a><br />
+      <sub>Keyboard shortcuts</sub>
     </td>
   </tr>
 </table>
 
-The tour also shows how to [arrange icons with Command-drag](docs/screenshots/onboarding-arrange-icons.webp) and [choose visibility rules](docs/screenshots/onboarding-finish.webp).
-
-## Settings
-
-**General** covers login, auto-hide, appearance, language and updates. **Keyboard** lets you record a shortcut and check it for conflicts. The app interface is available in English and German.
-
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <a href="docs/screenshots/settings-general.webp"><img src="docs/screenshots/settings-general.webp" alt="General settings showing language, background launch, menu bar item and appearance options." /></a>
-      <sub>General</sub>
-    </td>
-    <td width="50%" align="center">
-      <a href="docs/screenshots/settings-keyboard.webp"><img src="docs/screenshots/settings-keyboard.webp" alt="Keyboard settings showing the configurable menu bar toggle and the Quit BarKit shortcut." /></a>
-      <sub>Keyboard</sub>
-    </td>
-  </tr>
-</table>
-
-See [Diagnostics](docs/screenshots/settings-diagnostics.webp) for folder access, menu bar troubleshooting and recovery options.
+Explore [arranging icons](docs/screenshots/onboarding-arrange-icons.webp), the [visibility rule preview](docs/screenshots/onboarding-finish.webp) or [Diagnostics](docs/screenshots/settings-diagnostics.webp).
 
 ## Local access and recovery
 
-BarKit uses the Control Center Preferences folder you select. It changes only the visibility field for identifiable third-party apps and saves each switch’s original value before first changing it. Your rules and recovery data stay on your Mac. Core features work offline and require no account, screen recording or keystroke monitoring.
+Your rules and recovery data stay on your Mac. BarKit uses the folder you select and saves each switch’s original value before changing it. Core features work offline without an account or screen recording.
 
-BarKit contacts GitHub for software updates when you check manually or enable automatic checks. **Diagnostics → Report a Problem…** opens a GitHub issue draft with your app version, macOS version, Mac architecture and app language. You choose what to submit.
+To undo those changes before uninstalling, use **Diagnostics → Restore Switches…**. If an icon falls out of sync with its rule, use **Diagnostics → Reload Menu Bar**.
 
-Before uninstalling, use **Diagnostics → Restore Switches…** to restore the macOS switches changed by BarKit. If a visible icon falls out of sync with its rule, **Diagnostics → Reload Menu Bar** asks macOS to reload the menu bar and reapplies your saved rules.
+Get new builds from [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases/latest). **General → Updates** controls automatic update checks and installs. While the repository is private, use GitHub Releases from an account with access.
 
-## Updates
+[Changelog](CHANGELOG.md) · [Report an issue](https://github.com/rafaelreverberi/BarKit/issues)
 
-Choose **General → Updates → Check for Updates…** to check GitHub Releases. BarKit shows the release notes in your app language and can download and prepare updates automatically. A prepared update installs when you choose **Install and Relaunch** or the next time you quit BarKit. You can turn automatic checks and installs off in **General**.
+<details>
+<summary>Build from source</summary>
 
-While the repository is private, use GitHub Releases from an account with access. The in-app update feed uses GitHub’s public release endpoint.
-
-## Build from source
-
-You’ll need Xcode 27 and the macOS 27 SDK. BarKit uses Swift 6, AppKit and SwiftUI.
+BarKit uses Swift 6, AppKit and SwiftUI. Building requires Xcode 27 and the macOS 27 SDK.
 
 ```sh
 git clone https://github.com/rafaelreverberi/BarKit.git
@@ -94,6 +89,6 @@ cd BarKit
 ./script/build_and_run.sh --verify
 ```
 
-The script builds, verifies and opens `build/BarKit.app`. You can also open `BarKit.xcodeproj` and run the **BarKit** scheme in Xcode.
+[Technical notes](RESEARCH.md) · [Testing and release packaging](TESTING.md)
 
-[Technical notes](RESEARCH.md) · [Tests and release packaging](TESTING.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/rafaelreverberi/BarKit/issues)
+</details>
