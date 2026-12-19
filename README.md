@@ -9,8 +9,8 @@
     <a href="#install">Install</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
-  <a href="docs/screenshots/menu-bar.png">
-    <img src="docs/screenshots/menu-bar.png" width="880" alt="BarKit’s Menu Bar settings, showing a preview of the three visibility rules above a searchable list of apps." />
+  <a href="docs/screenshots/onboarding-welcome.webp">
+    <img src="docs/screenshots/onboarding-welcome.webp" width="880" alt="BarKit’s welcome screen with the app icon and the headline ‘Room for what matters.’" />
   </a>
 </div>
 
@@ -39,15 +39,17 @@ The DMG is ad hoc signed and has no Apple notarization. macOS may ask for approv
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/onboarding-access.png"><img src="docs/screenshots/onboarding-access.png" alt="The setup screen explaining why BarKit asks for access to the Control Center Preferences folder." /></a>
+      <a href="docs/screenshots/onboarding-folder-access.webp"><img src="docs/screenshots/onboarding-folder-access.webp" alt="The setup screen explaining why BarKit asks for access to the Control Center Preferences folder." /></a>
       <sub>Grant folder access</sub>
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/onboarding-practice.png"><img src="docs/screenshots/onboarding-practice.png" alt="The practice screen with a sample menu bar for trying the reveal shortcut." /></a>
+      <a href="docs/screenshots/onboarding-toggle-icons.webp"><img src="docs/screenshots/onboarding-toggle-icons.webp" alt="The practice screen with a sample menu bar for trying the reveal shortcut." /></a>
       <sub>Try the toggle in the guided tour</sub>
     </td>
   </tr>
 </table>
+
+The tour also shows how to [arrange icons with Command-drag](docs/screenshots/onboarding-arrange-icons.webp) and [choose visibility rules](docs/screenshots/onboarding-finish.webp).
 
 ## Settings
 
@@ -56,17 +58,17 @@ The DMG is ad hoc signed and has no Apple notarization. macOS may ask for approv
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/general.png"><img src="docs/screenshots/general.png" alt="General settings showing language, background launch, menu bar item and appearance options." /></a>
+      <a href="docs/screenshots/settings-general.webp"><img src="docs/screenshots/settings-general.webp" alt="General settings showing language, background launch, menu bar item and appearance options." /></a>
       <sub>General</sub>
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/keyboard.png"><img src="docs/screenshots/keyboard.png" alt="Keyboard settings showing the configurable menu bar toggle and the Quit BarKit shortcut." /></a>
+      <a href="docs/screenshots/settings-keyboard.webp"><img src="docs/screenshots/settings-keyboard.webp" alt="Keyboard settings showing the configurable menu bar toggle and the Quit BarKit shortcut." /></a>
       <sub>Keyboard</sub>
     </td>
   </tr>
 </table>
 
-Explore the [welcome screen](docs/screenshots/onboarding-welcome.png), [rule preview](docs/screenshots/onboarding-ready.png) or [Diagnostics](docs/screenshots/diagnostics.png).
+See [Diagnostics](docs/screenshots/settings-diagnostics.webp) for folder access, menu bar troubleshooting and recovery options.
 
 ## Local access and recovery
 
