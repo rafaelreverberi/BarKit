@@ -76,7 +76,7 @@ Your rules and recovery data stay on your Mac. BarKit uses the folder you select
 
 To undo those changes before uninstalling, use **Diagnostics → Restore Switches…**. If an icon falls out of sync with its rule, use **Diagnostics → Reload Menu Bar**.
 
-Get new builds from [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases/latest). **General → Updates** controls automatic update checks and installs. While the repository is private, use GitHub Releases from an account with access.
+Get new builds from [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases/latest). **General → Updates** controls automatic update checks and installs.
 
 [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/rafaelreverberi/BarKit/issues)
 
