@@ -13,8 +13,8 @@
     <br />
     <sub><a href="https://github.com/rafaelreverberi/BarKit/releases/latest">Latest release</a> · <a href="#install">Installation help</a></sub>
   </p>
-  <a href="docs/screenshots/onboarding-welcome.webp">
-    <img src="docs/screenshots/onboarding-welcome.webp" width="860" alt="The BarKit welcome window, with the headline ‘Room for what matters.’" />
+  <a href="docs/screenshots/settings-menu-bar.webp">
+    <img src="docs/screenshots/settings-menu-bar.webp" width="860" alt="BarKit’s Menu Bar settings with a visibility preview, app search, and per-app rules." />
   </a>
 </div>
 
@@ -38,6 +38,8 @@ BarKit runs on **macOS 27 or later**. The same DMG works on Apple Silicon and In
     </td>
   </tr>
 </table>
+
+[See the welcome screen](docs/screenshots/onboarding-welcome.webp).
 
 ## Set up your menu bar
 
