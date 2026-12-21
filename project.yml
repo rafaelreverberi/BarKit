@@ -15,12 +15,14 @@ targets:
       - BarKit
       - path: CHANGELOG.md
         buildPhase: resources
+      - path: LICENSE.md
+        buildPhase: resources
     info:
       path: BarKit/Info.plist
       properties:
         CFBundleDisplayName: BarKit
-        CFBundleShortVersionString: "0.2.1"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.2.2"
+        CFBundleVersion: "8"
         LSUIElement: true
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
     settings:

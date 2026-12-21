@@ -216,21 +216,20 @@ final class AppUpdater {
         let temp = fileManager.temporaryDirectory.appendingPathComponent("BarKitUpdate-\(UUID().uuidString)", isDirectory: true)
         defer { try? fileManager.removeItem(at: temp) }
         do {
-            try fileManager.createDirectory(at: temp, withIntermediateDirectories: true)
             try AppUpdateInstaller.requireWritableDestination(destinationApp)
-            let fileURL = temp.appendingPathComponent(dmg.name)
+            guard let checksumAsset = release.checksum else { throw UpdateError.checksumUnavailable }
             phase = .downloading(release, progress: 0)
+            let checksumData = try await client.fetchData(from: checksumAsset.url)
+            let checksumText = String(decoding: checksumData, as: UTF8.self)
+            guard let checksum = ChecksumFile.hash(for: dmg.name, in: checksumText) else {
+                throw UpdateError.checksumUnavailable
+            }
+            try fileManager.createDirectory(at: temp, withIntermediateDirectories: true)
+            let fileURL = temp.appendingPathComponent(dmg.name)
             try await client.downloadAsset(from: dmg.url, to: fileURL) { [weak self] value in
                 Task { @MainActor [weak self] in self?.setProgress(value, for: release) }
             }
             phase = .verifying(release)
-            var checksum: String?
-            if let checksumAsset = release.checksum {
-                let data = try await client.fetchData(from: checksumAsset.url)
-                let text = String(decoding: data, as: UTF8.self)
-                guard let hash = ChecksumFile.hash(for: dmg.name, in: text) else { throw UpdateError.checksumUnavailable }
-                checksum = hash
-            }
             let installer = self.installer
             let destinationApp = self.destinationApp
             let updatesDirectory = self.updatesDirectory

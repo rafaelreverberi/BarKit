@@ -209,21 +209,20 @@ struct UpdateRelease: Equatable, Sendable {
 
 enum ChecksumFile {
     static func hash(for filename: String, in text: String) -> String? {
-        var fallback: String?
         for line in text.split(whereSeparator: \.isNewline) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { continue }
             let parts = trimmed.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
             guard let first = parts.first else { continue }
             let hash = first.lowercased()
-            guard hash.count == 64, hash.allSatisfy(\.isHexDigit) else { continue }
+            guard hash.utf8.count == 64, hash.utf8.allSatisfy({
+                (48...57).contains($0) || (97...102).contains($0)
+            }) else { continue }
             let rest = parts.dropFirst().joined(separator: " ")
             let name = rest.hasPrefix("*") ? String(rest.dropFirst()) : rest
-            let candidate = (name as NSString).lastPathComponent
-            if candidate == filename { return hash }
-            if fallback == nil { fallback = hash }
+            if name == filename { return hash }
         }
-        return fallback
+        return nil
     }
 }
 

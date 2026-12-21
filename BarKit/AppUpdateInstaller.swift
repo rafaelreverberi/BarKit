@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 protocol AppUpdateInstalling: Sendable {
-    func stage(dmgURL: URL, release: UpdateRelease, checksum: String?, destinationApp: URL, updatesDirectory: URL) throws -> URL
+    func stage(dmgURL: URL, release: UpdateRelease, checksum: String, destinationApp: URL, updatesDirectory: URL) throws -> URL
     func launchInstall(stagedApp: URL, destinationApp: URL, parentPID: Int32) throws
 }
 
@@ -26,13 +26,11 @@ struct AppUpdateInstaller: AppUpdateInstalling, Sendable {
         guard FileManager.default.isWritableFile(atPath: parent) else { throw UpdateError.destinationNotWritable }
     }
 
-    func stage(dmgURL: URL, release: UpdateRelease, checksum: String?, destinationApp: URL, updatesDirectory: URL) throws -> URL {
+    func stage(dmgURL: URL, release: UpdateRelease, checksum: String, destinationApp: URL, updatesDirectory: URL) throws -> URL {
         let fileManager = FileManager.default
         try Self.requireWritableDestination(destinationApp)
-        if let checksum {
-            let actual = try Self.sha256(of: dmgURL)
-            guard actual == checksum.lowercased() else { throw UpdateError.checksumMismatch }
-        }
+        let actual = try Self.sha256(of: dmgURL)
+        guard actual == checksum else { throw UpdateError.checksumMismatch }
         let mount = fileManager.temporaryDirectory.appendingPathComponent("BarKitMount-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: mount, withIntermediateDirectories: true)
         defer {
@@ -100,7 +98,6 @@ struct AppUpdateInstaller: AppUpdateInstalling, Sendable {
         previous="$parent/.BarKit.previous.$$"
         rm -rf "$incoming" "$previous"
         /usr/bin/ditto "$staged" "$incoming"
-        /usr/bin/xattr -dr com.apple.quarantine "$incoming" 2>/dev/null || true
         mv "$app" "$previous"
         if mv "$incoming" "$app"; then
           rm -rf "$previous"

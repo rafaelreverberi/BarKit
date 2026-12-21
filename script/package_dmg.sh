@@ -9,16 +9,16 @@ plist=BarKit/Info.plist
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")
 derived="$output/DerivedData"
 app="$derived/Build/Products/Release/BarKit.app"
-name="BarKit-${version}-macOS-Universal.dmg"
+name="BarKit-${version}-macOS-arm64.dmg"
 dmg="$output/$name"
 
 xcodebuild -project BarKit.xcodeproj -scheme BarKit -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$derived" \
-  'ARCHS=arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build
 codesign --verify --deep --strict "$app"
 architectures=$(lipo -archs "$app/Contents/MacOS/BarKit")
-if [[ "$architectures" != "x86_64 arm64" && "$architectures" != "arm64 x86_64" ]]; then
-  printf 'Expected an Intel and Apple Silicon build, got %s\n' "$architectures" >&2
+if [[ "$architectures" != "arm64" ]]; then
+  printf 'Expected an Apple silicon build, got %s\n' "$architectures" >&2
   exit 1
 fi
 

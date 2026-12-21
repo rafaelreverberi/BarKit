@@ -121,7 +121,8 @@ struct UpdateModelTests {
         let text = "\(other)  BarKit-0.2.0-arm64.dmg\n\(hash) *BarKit-0.2.0-macOS-Universal.dmg\n"
         #expect(ChecksumFile.hash(for: "BarKit-0.2.0-macOS-Universal.dmg", in: text) == hash)
         #expect(ChecksumFile.hash(for: "BarKit-0.2.0-arm64.dmg", in: text) == other)
-        #expect(ChecksumFile.hash(for: "missing.dmg", in: text) == other)
+        #expect(ChecksumFile.hash(for: "missing.dmg", in: text) == nil)
+        #expect(ChecksumFile.hash(for: "BarKit.dmg", in: "\(hash)  wrong/BarKit.dmg") == nil)
         #expect(ChecksumFile.hash(for: "missing.dmg", in: "no checksums here") == nil)
     }
 }
@@ -233,18 +234,19 @@ struct UpdaterTests {
         let dmgData = Data("fake disk image".utf8)
         let hash = SHA256.hash(data: dmgData).map { String(format: "%02x", $0) }.joined()
         let client = MockUpdateClient()
-        client.release = makeRelease(tag: "v0.2.0")
+        let dmgName = "BarKit-0.2.2-macOS-arm64.dmg"
+        client.release = makeRelease(tag: "v0.2.2", dmgName: dmgName)
         client.fileData = dmgData
-        client.checksumText = "\(hash)  BarKit-0.2.0-macOS-Universal.dmg\n"
+        client.checksumText = "\(hash)  \(dmgName)\n"
         let installer = MockInstaller()
         let updater = AppUpdater(
             client: client,
             installer: installer,
-            currentVersion: AppVersion("0.1.3")!,
+            currentVersion: AppVersion("0.2.1")!,
             destinationApp: folder.appendingPathComponent("BarKit.app"),
             defaults: defaults,
             updatesDirectory: folder.appendingPathComponent("Updates"),
-            feed: UpdateFeed(owner: "owner", repository: "repo", userAgentVersion: "0.1.3")
+            feed: UpdateFeed(owner: "owner", repository: "repo", userAgentVersion: "0.2.1")
         )
         var presented = 0
         updater.onPresentWindow = { presented += 1 }
@@ -255,7 +257,7 @@ struct UpdaterTests {
             Issue.record("Expected ready update, got \(updater.phase)")
             return
         }
-        #expect(release.version == AppVersion("0.2.0"))
+        #expect(release.version == AppVersion("0.2.2"))
         #expect(staged == installer.stagedURL)
         #expect(installer.receivedChecksum == hash)
         #expect(presented == 1)
@@ -263,6 +265,35 @@ struct UpdaterTests {
 
         try updater.launchInstallerIfNeeded()
         #expect(installer.launchCount == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func missingChecksumStopsBeforeDownloadingDMG(checksumAssetPresent: Bool) async throws {
+        let folder = FileManager.default.temporaryDirectory
+        let defaults = UserDefaults(suiteName: testSuite)!
+        defer { defaults.removePersistentDomain(forName: testSuite) }
+        let client = MockUpdateClient()
+        client.release = makeRelease(tag: "v0.2.2", includeChecksum: checksumAssetPresent)
+        client.checksumText = "\(String(repeating: "a", count: 64))  different.dmg"
+        let installer = MockInstaller()
+        let updater = AppUpdater(
+            client: client,
+            installer: installer,
+            currentVersion: AppVersion("0.2.1")!,
+            destinationApp: folder.appendingPathComponent("BarKit.app"),
+            defaults: defaults,
+            updatesDirectory: folder
+        )
+
+        await updater.check(manual: true)
+
+        guard case .failed(let message, _) = updater.phase else {
+            Issue.record("Expected a checksum failure, got \(updater.phase)")
+            return
+        }
+        #expect(message == UpdateError.checksumUnavailable.message)
+        #expect(client.downloadCount == 0)
+        #expect(installer.receivedChecksum == nil)
     }
 
     @Test func checksumMismatchFailsUpdate() async throws {
@@ -355,8 +386,13 @@ struct UpdaterTests {
         #expect(installer.receivedChecksum == nil)
     }
 
-    private func makeRelease(tag: String) -> GitHubRelease {
-        GitHubRelease(
+    private func makeRelease(tag: String, dmgName: String = "BarKit-0.2.0-macOS-Universal.dmg",
+                             includeChecksum: Bool = true) -> GitHubRelease {
+        var assets = [UpdateAsset(name: dmgName, url: URL(string: "https://example.com/BarKit.dmg")!)]
+        if includeChecksum {
+            assets.append(UpdateAsset(name: "SHA256SUMS.txt", url: URL(string: "https://example.com/SHA256SUMS.txt")!))
+        }
+        return GitHubRelease(
             tagName: tag,
             name: "BarKit",
             body: "## English\n- Faster\n## Deutsch\n- Schneller",
@@ -364,10 +400,7 @@ struct UpdaterTests {
             publishedAt: nil,
             prerelease: false,
             draft: false,
-            assets: [
-                UpdateAsset(name: "BarKit-0.2.0-macOS-Universal.dmg", url: URL(string: "https://example.com/BarKit.dmg")!),
-                UpdateAsset(name: "SHA256SUMS.txt", url: URL(string: "https://example.com/SHA256SUMS.txt")!)
-            ]
+            assets: assets
         )
     }
 }
@@ -377,6 +410,7 @@ private final class MockUpdateClient: UpdateClientProtocol, @unchecked Sendable 
     var error: UpdateError?
     var fileData = Data()
     var checksumText = ""
+    var downloadCount = 0
 
     func latestRelease(from feed: UpdateFeed) async throws -> GitHubRelease {
         if let error { throw error }
@@ -385,6 +419,7 @@ private final class MockUpdateClient: UpdateClientProtocol, @unchecked Sendable 
     }
 
     func downloadAsset(from url: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        downloadCount += 1
         try fileData.write(to: destination)
         progress(1)
     }
@@ -400,8 +435,8 @@ private final class MockInstaller: AppUpdateInstalling, @unchecked Sendable {
     var launchCount = 0
     var failLaunch = false
 
-    func stage(dmgURL: URL, release: UpdateRelease, checksum: String?, destinationApp: URL, updatesDirectory: URL) throws -> URL {
-        if let checksum, try AppUpdateInstaller.sha256(of: dmgURL) != checksum {
+    func stage(dmgURL: URL, release: UpdateRelease, checksum: String, destinationApp: URL, updatesDirectory: URL) throws -> URL {
+        if try AppUpdateInstaller.sha256(of: dmgURL) != checksum {
             throw UpdateError.checksumMismatch
         }
         receivedChecksum = checksum

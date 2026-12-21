@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2
+
+### English
+
+- BarKit now requires a matching SHA-256 checksum before preparing an update.
+- The download is built for Apple silicon, which macOS 27 requires.
+
+### Deutsch
+
+- BarKit prüft vor der Vorbereitung eines Updates die zum DMG gehörende SHA-256-Prüfsumme.
+- Der Download ist für Macs mit Apple-Chip ausgelegt, wie es macOS 27 voraussetzt.
+
 ## 0.2.1
 
 ### English

@@ -10,6 +10,7 @@
 		06CDAD0F135443CB6BA73DD4 /* IssueReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C2796019CBB5A625EC6A53 /* IssueReport.swift */; };
 		0915BE9BF0B3D982517C38DA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 51F3AC6B347FF4E980CE18D2 /* Assets.xcassets */; };
 		11D2D0628A0B6A471E964317 /* AppUpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FFBB6D768001E328DCDEA0 /* AppUpdateInstaller.swift */; };
+		11DFAE414479843A4264FC31 /* LICENSE.md in Resources */ = {isa = PBXBuildFile; fileRef = C73A6826FC444A1CA526466D /* LICENSE.md */; };
 		13A5674B61064CE14F60CC66 /* UpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBA2DB0140F6A81927041666 /* UpdateTests.swift */; };
 		3415BB35BE94EF1300E5293F /* BarKit.icon in Resources */ = {isa = PBXBuildFile; fileRef = F42ABB53634A20A3D5AB67E6 /* BarKit.icon */; };
 		3B2F15CF6B2F1CD04F422C1D /* OnboardingArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5538B3DB2AA00BC7AAC1924 /* OnboardingArtwork.swift */; };
@@ -73,6 +74,7 @@
 		B54F430591E10FBD9AB19943 /* SmartAutoHideMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartAutoHideMonitor.swift; sourceTree = "<group>"; };
 		B5538B3DB2AA00BC7AAC1924 /* OnboardingArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingArtwork.swift; sourceTree = "<group>"; };
 		BBA2DB0140F6A81927041666 /* UpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateTests.swift; sourceTree = "<group>"; };
+		C73A6826FC444A1CA526466D /* LICENSE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = LICENSE.md; sourceTree = "<group>"; };
 		C9932D7F1EBF8CFF0950CA3B /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
 		D1D1A362FE086071958D488D /* OnboardingReorderPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingReorderPreview.swift; sourceTree = "<group>"; };
 		DBE67366F20EFAB21B62ED12 /* BarKitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BarKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -94,6 +96,7 @@
 			isa = PBXGroup;
 			children = (
 				0C8DC18C070F2D7C696B97F9 /* CHANGELOG.md */,
+				C73A6826FC444A1CA526466D /* LICENSE.md */,
 				B890D409FDAC0D7A937698E9 /* BarKit */,
 				2177660F371AE3A49E77BFCF /* BarKitTests */,
 				C8B4EFEEB35F2605BD8096DE /* Products */,
@@ -226,6 +229,7 @@
 				0915BE9BF0B3D982517C38DA /* Assets.xcassets in Resources */,
 				3415BB35BE94EF1300E5293F /* BarKit.icon in Resources */,
 				B07D334BFEC33BCB8DB9EB64 /* CHANGELOG.md in Resources */,
+				11DFAE414479843A4264FC31 /* LICENSE.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

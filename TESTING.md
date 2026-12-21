@@ -49,6 +49,8 @@ cd build/distribution
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
-The script needs Xcode, ImageMagick and `uv`. It produces an ad hoc signed universal DMG and `SHA256SUMS.txt`. Before upload, mount the DMG and check the bundled version and build, the `arm64` and `x86_64` slices, and the **Applications** link. Upload the two files together to the matching tag’s GitHub release.
+The script needs Xcode, ImageMagick and `uv`. It produces an ad hoc signed Apple silicon DMG and `SHA256SUMS.txt`. Before upload, mount the DMG and check the bundled version and build, the `arm64` architecture, and the **Applications** link.
+
+Keep the updater feed in this repository. Attach the DMG and `SHA256SUMS.txt` to the matching draft release before publishing it. The checksum entry must use the exact DMG filename. Use [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) to lock the published assets and tag.
 
 Write release notes in Markdown. Use `## English` and `## Deutsch` in the GitHub release description so the app can choose the appropriate section. Headings, paragraphs, lists, emphasis, code and links are rendered in the updater. Add the same release to [CHANGELOG.md](CHANGELOG.md), which is bundled with the app for the installed-version notes.

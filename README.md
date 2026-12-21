@@ -6,12 +6,12 @@
   <p>
     <a href="#install"><img src="docs/badges/macos.svg" height="34" alt="macOS 27 or later" /></a>
     <a href="https://www.swift.org/"><img src="docs/badges/swift.svg" height="34" alt="Built with Swift 6" /></a>
-    <a href="#install"><img src="docs/badges/universal.svg" height="34" alt="Universal build for Apple Silicon and Intel" /></a>
+    <a href="#install"><img src="docs/badges/apple-silicon.svg" height="34" alt="Apple silicon" /></a>
   </p>
   <p>
-    <a href="https://github.com/rafaelreverberi/BarKit/releases/download/v0.2.1/BarKit-0.2.1-macOS-Universal.dmg"><img src="docs/badges/download-for-mac.svg" width="216" height="49" alt="Download BarKit 0.2.1 for Mac" /></a>
+    <a href="https://github.com/rafaelreverberi/BarKit/releases/latest"><img src="docs/badges/download-for-mac.svg" width="216" height="49" alt="Download BarKit for Mac" /></a>
     <br />
-    <sub><a href="https://github.com/rafaelreverberi/BarKit/releases/latest">Latest release</a> · <a href="#install">Installation help</a></sub>
+    <sub><a href="#install">Installation help</a></sub>
   </p>
   <a href="docs/screenshots/settings-menu-bar.webp">
     <img src="docs/screenshots/settings-menu-bar.webp" width="860" alt="BarKit’s Menu Bar settings with a visibility preview, app search, and per-app rules." />
@@ -24,7 +24,7 @@
 2. Open BarKit and follow the short welcome tour.
 3. When prompted, select the Control Center **Preferences** folder. BarKit uses this access to change which third-party apps appear in your menu bar.
 
-BarKit runs on **macOS 27 or later**. The same DMG works on Apple Silicon and Intel Macs. The app is ad hoc signed and has no Apple notarization, so macOS may ask for approval the first time you open it. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
+BarKit requires **macOS 27 or later** and a Mac with **Apple silicon**. The app is ad hoc signed and has no Apple notarization, so macOS may ask for approval the first time you open it. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
 
 <table>
   <tr>
@@ -76,7 +76,7 @@ Your rules and recovery data stay on your Mac. BarKit uses the folder you select
 
 To undo those changes before uninstalling, use **Diagnostics → Restore Switches…**. If an icon falls out of sync with its rule, use **Diagnostics → Reload Menu Bar**.
 
-Get new builds from [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases/latest). **General → Updates** controls automatic update checks and installs.
+Get new builds from [GitHub Releases](https://github.com/rafaelreverberi/BarKit/releases/latest). **General → Updates** controls automatic update checks and installs. BarKit verifies the downloaded DMG against the release’s SHA-256 checksum before preparing the update.
 
 [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/rafaelreverberi/BarKit/issues)
 
@@ -94,3 +94,7 @@ cd BarKit
 [Technical notes](RESEARCH.md) · [Testing and release packaging](TESTING.md)
 
 </details>
+
+## License
+
+The [BarKit Personal Use License](LICENSE.md) allows private, non-commercial use and local modifications. Uploading or sharing modified versions is prohibited. Redistributing unmodified copies or charging for BarKit requires written permission.
